@@ -1,7 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  BookOpen,
   ClipboardList,
   Heart,
   HelpCircle,
@@ -10,7 +9,6 @@ import {
   MessageSquare,
   Package,
   PlusCircle,
-  Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
@@ -25,34 +23,25 @@ import { ProductCard } from '@/components/common/ProductCard';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchActiveAnnouncements,
-  fetchCategories,
   fetchFavoriteProductIds,
   fetchProducts,
   toggleFavorite,
 } from '@/services/marketplaceService';
-import type { AnnouncementItem, CategoryItem, ProductItem } from '@/types';
+import type { AnnouncementItem, ProductItem } from '@/types';
 
 export function HomePage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { user, profile } = useAuth();
   const navigate = useNavigate();
 
-  const [searchQuery, setSearchQuery] = useState('');
   const [products, setProducts] = useState<ProductItem[]>([]);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [favIds, setFavIds] = useState<string[]>([]);
 
   const isStaff = Boolean(profile && ['admin', 'moderator'].includes(profile.role));
 
   useEffect(() => {
-    void Promise.all([
-      fetchCategories(),
-      fetchActiveAnnouncements(),
-    ]).then(([cats, anns]) => {
-      setCategories(cats);
-      setAnnouncements(anns);
-    });
+    void fetchActiveAnnouncements().then(setAnnouncements);
   }, []);
 
   useEffect(() => {
@@ -69,11 +58,6 @@ export function HomePage() {
       setFavIds(favs);
     });
   }, [user]);
-
-  const handleSearch = (e: FormEvent) => {
-    e.preventDefault();
-    navigate(`/products?q=${encodeURIComponent(searchQuery.trim())}`);
-  };
 
   const handleToggleFav = async (productId: string) => {
     if (!user) {
@@ -138,22 +122,6 @@ export function HomePage() {
             <p className="max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {t('home.heroDesc')}
             </p>
-
-            <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t('home.searchPlaceholder')}
-                  className="uni-input pl-10"
-                />
-              </div>
-              <button type="submit" className="uni-btn-primary px-6">
-                <span>{t('home.searchBtn')}</span>
-              </button>
-            </form>
           </div>
 
           {/* Front-Right Action Card (Easy Sign In / Register OR Welcome Card) */}
@@ -203,12 +171,12 @@ export function HomePage() {
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                   {t('auth.registerSub')} — verify quickly with Gmail OTP.
                 </p>
-                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                  <Link to="/auth?mode=login" className="uni-btn-secondary justify-center text-xs">
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  <Link to="/auth?mode=login" className="uni-btn-secondary justify-center px-3 py-2.5 text-xs">
                     <span>{t('nav.login')}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
-                  <Link to="/auth?mode=register" className="uni-btn-primary justify-center text-xs">
+                  <Link to="/auth?mode=register" className="uni-btn-primary justify-center px-3 py-2.5 text-xs">
                     <span>{t('nav.register')}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
@@ -262,81 +230,43 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Categories Strip */}
-      {categories.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => {
-              const name =
-                i18n.language === 'am'
-                  ? cat.name_am
-                  : i18n.language === 'om'
-                    ? cat.name_om
-                    : cat.name_en;
-              return (
-                <Link
-                  key={cat.id}
-                  to={`/products?cat=${cat.id}`}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-teal-500 hover:text-teal-700 dark:border-navy-700 dark:bg-navy-850 dark:text-slate-200 dark:hover:border-teal-400"
-                >
-                  <BookOpen className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                  <span>{name}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {/* Latest Products */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-            {t('home.latestTitle')}
-          </h2>
-          <Link to="/products" className="uni-btn-secondary px-3.5 py-2 text-xs">
-            <span>{t('home.viewAll')}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-
-        {!user ? (
-          <div className="uni-card p-10 text-center">
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-              {t('market.signInToViewListings')}
-            </p>
-            <div className="mt-4 flex flex-wrap justify-center gap-2.5">
-              <Link to="/auth?mode=login" className="uni-btn-secondary text-xs">
-                <span>{t('nav.login')}</span>
-              </Link>
-              <Link to="/auth?mode=register" className="uni-btn-primary text-xs">
-                <span>{t('nav.register')}</span>
-              </Link>
-            </div>
-          </div>
-        ) : products.length === 0 ? (
-          <div className="uni-card p-10 text-center">
-            <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-              {t('home.noListings')}
-            </p>
-            <Link to="/sell" className="uni-btn-primary mt-4 text-xs">
-              <PlusCircle className="h-4 w-4" />
-              <span>{t('nav.sell')}</span>
+      {/* Latest Products (shown once signed in — keeps signed-out Home focused on a single Login/Register box) */}
+      {user && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+              {t('home.latestTitle')}
+            </h2>
+            <Link to="/products" className="uni-btn-secondary px-3.5 py-2 text-xs">
+              <span>{t('home.viewAll')}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-        ) : (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {products.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isFavorite={favIds.includes(product.id)}
-                onToggleFavorite={(pid) => void handleToggleFav(pid)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
+
+          {products.length === 0 ? (
+            <div className="uni-card p-10 text-center">
+              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                {t('home.noListings')}
+              </p>
+              <Link to="/sell" className="uni-btn-primary mt-4 text-xs">
+                <PlusCircle className="h-4 w-4" />
+                <span>{t('nav.sell')}</span>
+              </Link>
+            </div>
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {products.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  isFavorite={favIds.includes(product.id)}
+                  onToggleFavorite={(pid) => void handleToggleFav(pid)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Contact Admin Directly Before Login (Social Media Buttons) */}
       <section className="uni-card space-y-4 p-6">

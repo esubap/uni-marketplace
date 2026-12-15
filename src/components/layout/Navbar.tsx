@@ -282,15 +282,17 @@ export function Navbar() {
               )}
             </div>
 
-            {!user && (
-              <Link
-                to="/auth?mode=login"
-                onClick={() => setMobileLangOpen(false)}
-                className="uni-btn-primary h-8 px-2.5 py-1 text-[11px] whitespace-nowrap"
-              >
-                {t('nav.login')}
-              </Link>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileLangOpen(false);
+                toggleTheme();
+              }}
+              aria-label={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            </button>
             <NotificationsBell />
             <button
               type="button"
