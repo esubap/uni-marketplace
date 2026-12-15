@@ -1,6 +1,6 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ProtectedRoute } from '@/components/common/ProtectedRoute';
 import { AuthProvider } from '@/contexts/AuthContext';
@@ -47,6 +47,14 @@ const SafetyTipsPage = lazy(() =>
   import('@/pages/InfoPages').then((m) => ({ default: m.SafetyTipsPage }))
 );
 
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname, search]);
+  return null;
+}
+
 function PageLoader() {
   return (
     <div className="flex min-h-[45vh] items-center justify-center">
@@ -60,8 +68,9 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
-          <BrowserRouter>
-            <MainLayout>
+        <BrowserRouter>
+          <ScrollToTop />
+          <MainLayout>
               <ErrorBoundary>
                 <Suspense fallback={<PageLoader />}>
               <Routes>

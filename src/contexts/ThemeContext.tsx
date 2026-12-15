@@ -18,7 +18,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage read errors
     }
-    return 'light';
+    return 'dark';
   });
 
   useEffect(() => {

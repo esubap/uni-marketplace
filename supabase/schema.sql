@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   role text NOT NULL DEFAULT 'student' CHECK (role IN ('student', 'moderator', 'admin')),
   status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'banned')),
   preferred_language text NOT NULL DEFAULT 'en' CHECK (preferred_language IN ('en', 'am', 'om')),
-  preferred_theme text NOT NULL DEFAULT 'light' CHECK (preferred_theme IN ('light', 'dark')),
+  preferred_theme text NOT NULL DEFAULT 'dark' CHECK (preferred_theme IN ('light', 'dark')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -44,7 +44,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_profiles_username_lower ON public.profiles
 CREATE INDEX IF NOT EXISTS idx_profiles_role ON public.profiles(role);
 CREATE INDEX IF NOT EXISTS idx_profiles_status ON public.profiles(status);
 
--- Public RPC to check whether a username is untaken before registration / profile save
+-- Public RPC to check whether a username is untaken before registration / profile save.
+-- Ignores abandoned unconfirmed signups (email_confirmed_at IS NULL) so failed registrations never lock a username.
 CREATE OR REPLACE FUNCTION public.check_username_available(
   p_username text,
   p_exclude_user_id uuid DEFAULT NULL
@@ -53,7 +54,7 @@ RETURNS boolean
 LANGUAGE plpgsql
 STABLE
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
 DECLARE
   v_clean text := trim(coalesce(p_username, ''));
@@ -67,9 +68,11 @@ BEGIN
 
   RETURN NOT EXISTS (
     SELECT 1
-    FROM public.profiles
-    WHERE lower(username) = lower(v_clean)
-      AND (p_exclude_user_id IS NULL OR id <> p_exclude_user_id)
+    FROM public.profiles p
+    JOIN auth.users u ON u.id = p.id
+    WHERE lower(p.username) = lower(v_clean)
+      AND u.email_confirmed_at IS NOT NULL
+      AND (p_exclude_user_id IS NULL OR p.id <> p_exclude_user_id)
   );
 END;
 $$;
@@ -158,12 +161,12 @@ CREATE TRIGGER trg_guard_profile_privileges
   BEFORE INSERT OR UPDATE ON public.profiles
   FOR EACH ROW EXECUTE FUNCTION public.guard_profile_privilege_fields();
 
--- Auto-create profile row when user signs up via Supabase Auth (Email + Gmail OTP)
+-- Auto-create / sync profile row when user signs up or retries signup before OTP confirmation
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, auth
 AS $$
 DECLARE
   v_meta jsonb := coalesce(NEW.raw_user_meta_data, '{}'::jsonb);
@@ -186,6 +189,15 @@ BEGIN
     ) || '_' || substr(replace(NEW.id::text, '-', ''), 1, 4);
   END IF;
 
+  -- Free username if held only by an abandoned unconfirmed signup
+  UPDATE public.profiles p
+  SET username = left(coalesce(nullif(regexp_replace(p.username, '[^A-Za-z0-9_.]', '', 'g'), ''), 'user'), 18) || '_' || substr(replace(p.id::text, '-', ''), 1, 6)
+  FROM auth.users u
+  WHERE p.id = u.id
+    AND u.email_confirmed_at IS NULL
+    AND lower(p.username) = lower(v_username)
+    AND p.id <> NEW.id;
+
   INSERT INTO public.profiles (
     id, full_name, username, department, year_of_study,
     email, phone, role, status, preferred_language, preferred_theme
@@ -201,9 +213,14 @@ BEGIN
     v_role,
     'active',
     CASE WHEN (v_meta ->> 'preferred_language') IN ('en', 'am', 'om') THEN (v_meta ->> 'preferred_language') ELSE 'en' END,
-    CASE WHEN (v_meta ->> 'preferred_theme') IN ('light', 'dark') THEN (v_meta ->> 'preferred_theme') ELSE 'light' END
+    CASE WHEN (v_meta ->> 'preferred_theme') = 'light' THEN 'light' ELSE 'dark' END
   )
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT (id) DO UPDATE SET
+    full_name = EXCLUDED.full_name,
+    username = CASE WHEN NEW.email_confirmed_at IS NULL THEN EXCLUDED.username ELSE public.profiles.username END,
+    department = CASE WHEN NEW.email_confirmed_at IS NULL THEN EXCLUDED.department ELSE public.profiles.department END,
+    year_of_study = CASE WHEN NEW.email_confirmed_at IS NULL THEN EXCLUDED.year_of_study ELSE public.profiles.year_of_study END,
+    phone = CASE WHEN NEW.email_confirmed_at IS NULL THEN EXCLUDED.phone ELSE public.profiles.phone END;
 
   RETURN NEW;
 END;
@@ -213,6 +230,13 @@ DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+DROP TRIGGER IF EXISTS on_auth_user_updated ON auth.users;
+CREATE TRIGGER on_auth_user_updated
+  AFTER UPDATE OF raw_user_meta_data, email_confirmed_at ON auth.users
+  FOR EACH ROW
+  WHEN (OLD.raw_user_meta_data IS DISTINCT FROM NEW.raw_user_meta_data)
+  EXECUTE FUNCTION public.handle_new_user();
 
 -- 4. Categories Table
 CREATE TABLE IF NOT EXISTS public.categories (
@@ -848,7 +872,7 @@ SELECT
   CASE WHEN lower(coalesce(u.email, '')) = 'sesuba21@gmail.com' THEN 'admin' ELSE 'student' END,
   'active',
   'en',
-  'light'
+  'dark'
 FROM auth.users u
 WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id)
 ON CONFLICT (id) DO NOTHING;

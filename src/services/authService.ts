@@ -196,7 +196,7 @@ export async function ensureProfileForUser(userId: string): Promise<UserProfile 
     role: email.toLowerCase() === 'sesuba21@gmail.com' ? 'admin' : 'student',
     status: 'active',
     preferred_language: meta.preferred_language === 'am' || meta.preferred_language === 'om' ? meta.preferred_language : 'en',
-    preferred_theme: meta.preferred_theme === 'dark' ? 'dark' : 'light',
+    preferred_theme: meta.preferred_theme === 'light' ? 'light' : 'dark',
   };
 
   const { data, error } = await supabase

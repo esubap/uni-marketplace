@@ -430,9 +430,9 @@ export function AdminPage() {
                   return (
                     <div
                       key={u.id}
-                      className="uni-surface flex flex-wrap items-center justify-between gap-4 p-4"
+                      className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 dark:border-navy-700/70 dark:bg-navy-800 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="flex items-center gap-3 text-xs">
+                      <div className="flex min-w-0 items-center gap-3 text-xs">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-teal-600 font-extrabold text-white">
                           {u.avatar_url ? (
                             <img src={u.avatar_url} alt={u.full_name} className="h-full w-full object-cover" />
@@ -440,21 +440,21 @@ export function AdminPage() {
                             (u.full_name?.[0] ?? 'U').toUpperCase()
                           )}
                         </div>
-                        <div className="space-y-0.5">
-                          <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
                             {u.full_name} <span className="text-teal-600 dark:text-teal-400">@{u.username}</span>{' '}
                             {isSelf ? '(You)' : ''}
                           </p>
-                          <p className="text-slate-600 dark:text-slate-300">
+                          <p className="truncate text-slate-600 dark:text-slate-300">
                             {u.email} · {u.phone || 'No phone'}
                           </p>
-                          <p className="text-slate-500">
+                          <p className="truncate text-slate-500 dark:text-slate-400">
                             {u.department || 'No department'} · {u.year_of_study}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                         <select
                           disabled={isSelf || busy}
                           value={u.role}
@@ -464,7 +464,7 @@ export function AdminPage() {
                               .then(() => setFeedback(`Updated @${u.username}'s role.`))
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
-                          className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold dark:border-navy-700 dark:bg-navy-800"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 dark:border-navy-700 dark:bg-navy-900 dark:text-white sm:w-auto"
                         >
                           <option value="student">Student</option>
                           <option value="moderator">Moderator</option>
@@ -481,12 +481,12 @@ export function AdminPage() {
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
                           className={cn(
-                            'rounded-xl border px-2.5 py-1.5 text-xs font-bold dark:bg-navy-800',
+                            'w-full rounded-xl border px-3 py-2 text-xs font-bold sm:w-auto',
                             u.status === 'banned'
-                              ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:text-rose-300'
+                              ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-navy-900 dark:text-rose-300'
                               : u.status === 'suspended'
-                                ? 'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:text-amber-300'
-                                : 'border-slate-300 bg-white dark:border-navy-700'
+                                ? 'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-navy-900 dark:text-amber-300'
+                                : 'border-slate-300 bg-white text-slate-900 dark:border-navy-700 dark:bg-navy-900 dark:text-white'
                           )}
                         >
                           <option value="active">Active</option>
@@ -499,7 +499,7 @@ export function AdminPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => void handleDeleteUser(u)}
-                            className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
+                            className="col-span-2 inline-flex items-center justify-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 sm:col-span-1"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Delete User</span>
@@ -549,20 +549,23 @@ export function AdminPage() {
 
               <div className="space-y-3">
                 {filteredProducts.map((p) => (
-                  <div key={p.id} className="uni-surface flex flex-wrap items-center justify-between gap-4 p-4">
-                    <div className="flex items-center gap-3 text-xs">
+                  <div
+                    key={p.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 dark:border-navy-700/70 dark:bg-navy-800 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-center gap-3 text-xs">
                       {p.image_urls[0] ? (
-                        <img src={p.image_urls[0]} alt="" className="h-12 w-12 rounded-lg object-cover" />
+                        <img src={p.image_urls[0]} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
                       ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-slate-200 dark:bg-navy-800">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-200 dark:bg-navy-900">
                           <Package className="h-5 w-5 text-slate-400" />
                         </div>
                       )}
-                      <div>
-                        <Link to={`/products/${p.id}`} className="text-sm font-extrabold hover:text-teal-600">
+                      <div className="min-w-0">
+                        <Link to={`/products/${p.id}`} className="block truncate text-sm font-extrabold hover:text-teal-600">
                           {p.title}
                         </Link>
-                        <p className="text-slate-500">
+                        <p className="truncate text-slate-500 dark:text-slate-400">
                           @{p.seller?.username ?? p.seller?.full_name ?? 'seller'} ·{' '}
                           {p.category?.name_en ?? 'Item'} · {p.location || 'Campus'} ·{' '}
                           {Number(p.price).toLocaleString()} ETB
@@ -578,7 +581,7 @@ export function AdminPage() {
                             .then(loadAll)
                             .then(() => setFeedback(`Updated "${p.title}" status.`))
                         }
-                        className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold dark:border-navy-700 dark:bg-navy-800"
+                        className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 dark:border-navy-700 dark:bg-navy-900 dark:text-white"
                       >
                         <option value="active">Active</option>
                         <option value="pending">Pending</option>

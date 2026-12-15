@@ -26,6 +26,7 @@ import {
   sendPasswordResetOtp,
   signInWithEmail,
   signUpStudent,
+  updateOwnProfile,
   uploadOwnAvatar,
   verifyResetOtpAndSetPassword,
   verifySignupOtp,
@@ -325,10 +326,21 @@ export function AuthPage() {
     setBusy(true);
     try {
       await verifySignupOtp(pendingEmail, otpCode);
-      if (avatarFile && supabase) {
+      if (supabase) {
         const { data: sess } = await supabase.auth.getUser();
         if (sess.user) {
-          await uploadOwnAvatar(sess.user.id, avatarFile).catch(() => undefined);
+          if (fullName.trim() && username.trim()) {
+            await updateOwnProfile(sess.user.id, {
+              full_name: fullName.trim(),
+              username: username.trim(),
+              department: department.trim(),
+              year_of_study: yearOfStudy,
+              phone: phone.trim(),
+            }).catch(() => undefined);
+          }
+          if (avatarFile) {
+            await uploadOwnAvatar(sess.user.id, avatarFile).catch(() => undefined);
+          }
         }
       }
       await refreshProfile();

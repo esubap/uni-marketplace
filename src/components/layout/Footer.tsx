@@ -1,7 +1,6 @@
 import { Mail, Phone, ShieldCheck, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AdminSocialLinks } from '@/components/common/AdminSocialLinks';
 
 export function Footer() {
   const { t } = useTranslation();
@@ -28,12 +27,6 @@ export function Footer() {
             <p className="max-w-md text-xs leading-relaxed text-slate-400">
               {t('app.subtitle')}
             </p>
-            <div className="space-y-2 pt-1">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-white">
-                {t('home.contactAdminTitle')}
-              </p>
-              <AdminSocialLinks compact />
-            </div>
           </div>
 
           {/* Quick Links */}
