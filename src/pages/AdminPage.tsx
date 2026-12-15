@@ -7,13 +7,11 @@ import {
   Eye,
   EyeOff,
   FolderTree,
-  KeyRound,
   Loader2,
   Megaphone,
   Package,
   PlusCircle,
   Search,
-  Settings,
   ShieldCheck,
   Trash2,
   Users,
@@ -21,7 +19,6 @@ import {
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
-import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   adminCreateAnnouncement,
@@ -40,11 +37,9 @@ import {
   adminUpdateProductStatus,
   adminUpdatePurchaseRequestStatus,
   adminUpdateReportStatus,
-  adminUpdateSiteSettings,
   adminUpdateUserRoleStatus,
 } from '@/services/adminService';
-import { verifyCurrentPasswordAndUpdate } from '@/services/authService';
-import { fetchProducts, fetchSiteSettings } from '@/services/marketplaceService';
+import { fetchProducts } from '@/services/marketplaceService';
 import type {
   AccountStatus,
   AdminLogItem,
@@ -67,7 +62,6 @@ type Tab =
   | 'requests'
   | 'reports'
   | 'announcements'
-  | 'settings'
   | 'logs';
 
 export function AdminPage() {
@@ -95,14 +89,6 @@ export function AdminPage() {
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
 
-  const [siteEmail, setSiteEmail] = useState('sesuba21@gmail.com');
-  const [sitePhone, setSitePhone] = useState('+251903974728');
-
-  const [currentAdminPass, setCurrentAdminPass] = useState('');
-  const [newAdminPass, setNewAdminPass] = useState('');
-  const [confirmAdminPass, setConfirmAdminPass] = useState('');
-  const [currentPassError, setCurrentPassError] = useState(false);
-
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -110,7 +96,7 @@ export function AdminPage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [u, p, c, reqs, r, a, l, settings] = await Promise.all([
+      const [u, p, c, reqs, r, a, l] = await Promise.all([
         adminFetchAllUsers(),
         fetchProducts({ includeAllStatuses: true, limit: 150 }),
         adminFetchAllCategories(),
@@ -118,7 +104,6 @@ export function AdminPage() {
         adminFetchReports(),
         adminFetchAnnouncements(),
         adminFetchLogs(),
-        fetchSiteSettings(),
       ]);
       setUsers(u);
       setProducts(p);
@@ -127,8 +112,6 @@ export function AdminPage() {
       setReports(r);
       setAnnouncements(a);
       setLogs(l);
-      if (settings.contact_email) setSiteEmail(settings.contact_email);
-      if (settings.contact_phone) setSitePhone(settings.contact_phone);
     } finally {
       setLoading(false);
     }
@@ -207,68 +190,6 @@ export function AdminPage() {
     }
   };
 
-  const handleSaveSiteSettings = async (e: FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setFeedback(null);
-    setBusy(true);
-    try {
-      await adminUpdateSiteSettings(
-        [
-          { key: 'contact_email', value: siteEmail.trim() },
-          { key: 'contact_phone', value: sitePhone.trim() },
-        ],
-        user?.id
-      );
-      await loadAll();
-      setFeedback('Marketplace contact settings updated!');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleUpdatePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    setErrorMsg(null);
-    setFeedback(null);
-    setCurrentPassError(false);
-
-    if (!user?.email) return;
-    if (!currentAdminPass) {
-      setCurrentPassError(true);
-      setErrorMsg('Please enter your current password.');
-      return;
-    }
-    if (newAdminPass.length < 6) {
-      setErrorMsg(t('auth.passwordMinLength'));
-      return;
-    }
-    if (newAdminPass !== confirmAdminPass) {
-      setErrorMsg(t('auth.passwordMismatch'));
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await verifyCurrentPasswordAndUpdate(user.email, currentAdminPass, newAdminPass);
-      setCurrentAdminPass('');
-      setNewAdminPass('');
-      setConfirmAdminPass('');
-      setFeedback('Administrator password updated successfully!');
-    } catch (err) {
-      const m = err instanceof Error ? err.message : t('common.errorGeneric');
-      if (m.toLowerCase().includes('current password')) {
-        setCurrentPassError(true);
-        setCurrentAdminPass('');
-      }
-      setErrorMsg(m);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handlePublishAnnouncement = async (e: FormEvent) => {
     e.preventDefault();
     if (!user || !annTitle.trim() || !annBody.trim()) return;
@@ -297,7 +218,6 @@ export function AdminPage() {
       label: `${t('admin.tabs.reports')} (${reports.filter((r) => r.status === 'pending').length})`,
     },
     { key: 'announcements', label: t('admin.tabs.announcements') },
-    { key: 'settings', label: t('admin.tabs.settings') },
     { key: 'logs', label: t('admin.tabs.logs') },
   ];
 
@@ -852,89 +772,6 @@ export function AdminPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          {/* SITE & SECURITY SETTINGS */}
-          {tab === 'settings' && (
-            <div className="grid gap-6 lg:grid-cols-2">
-              <form onSubmit={handleSaveSiteSettings} className="uni-card space-y-4 p-6">
-                <div className="flex items-center gap-2">
-                  <Settings className="h-5 w-5 text-teal-600" />
-                  <h2 className="text-base font-extrabold">Marketplace Contact Settings</h2>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Support Email</label>
-                  <input
-                    type="email"
-                    required
-                    value={siteEmail}
-                    onChange={(e) => setSiteEmail(e.target.value)}
-                    className="uni-input"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">Support Phone</label>
-                  <input
-                    type="text"
-                    required
-                    value={sitePhone}
-                    onChange={(e) => setSitePhone(e.target.value)}
-                    className="uni-input"
-                  />
-                </div>
-                <button type="submit" disabled={busy} className="uni-btn-primary text-xs">
-                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>Save Contact Info</span>
-                </button>
-              </form>
-
-              <form onSubmit={handleUpdatePassword} className="uni-card space-y-4 p-6">
-                <div className="flex items-center gap-2">
-                  <KeyRound className="h-5 w-5 text-teal-600" />
-                  <h2 className="text-base font-extrabold">{t('admin.updatePasswordTitle')}</h2>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {t('admin.updatePasswordDesc')}
-                </p>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">{t('auth.currentPasswordLabel')} *</label>
-                  <PasswordInput
-                    required
-                    error={currentPassError}
-                    value={currentAdminPass}
-                    onChange={(e) => {
-                      setCurrentAdminPass(e.target.value);
-                      setCurrentPassError(false);
-                    }}
-                    placeholder={t('auth.currentPasswordLabel')}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">{t('admin.newPassword')} *</label>
-                  <PasswordInput
-                    required
-                    minLength={6}
-                    value={newAdminPass}
-                    onChange={(e) => setNewAdminPass(e.target.value)}
-                    placeholder={t('admin.newPassword')}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-bold">{t('admin.confirmPassword')} *</label>
-                  <PasswordInput
-                    required
-                    minLength={6}
-                    value={confirmAdminPass}
-                    onChange={(e) => setConfirmAdminPass(e.target.value)}
-                    placeholder={t('admin.confirmPassword')}
-                  />
-                </div>
-                <button type="submit" disabled={busy} className="uni-btn-primary text-xs">
-                  {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                  <span>{t('admin.savePassword')}</span>
-                </button>
-              </form>
             </div>
           )}
 

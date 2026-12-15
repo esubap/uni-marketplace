@@ -9,6 +9,7 @@
   "nav": {
     "home": "Home",
     "browse": "Browse Products",
+    "products": "Products",
     "sell": "Sell an Item",
     "dashboard": "Dashboard",
     "myProducts": "My Listings",
@@ -193,7 +194,7 @@
   },
   "admin": {
     "title": "Administrator Control Center",
-    "subtitle": "Full control over all registered students, listings, categories, reports, announcements, and security.",
+    "subtitle": "Full control over all registered students, listings, categories, reports, and announcements.",
     "tabs": {
       "overview": "Overview",
       "users": "All Users",
@@ -202,18 +203,33 @@
       "requests": "Purchase Requests",
       "reports": "Reports",
       "announcements": "Announcements",
-      "settings": "Site & Security Settings",
       "logs": "Activity Logs"
-    },
-    "updatePasswordTitle": "Change Admin Password",
-    "updatePasswordDesc": "Update your password anytime. If you ever forget it, use Forgot Password on the login page to reset with Gmail OTP.",
-    "newPassword": "New Password",
-    "confirmPassword": "Confirm New Password",
-    "savePassword": "Update Admin Password"
+    }
+  },
+  "profile": {
+    "editProfile": "Edit Profile",
+    "changePhoto": "Change Photo",
+    "uploading": "Uploading...",
+    "photoUpdated": "Profile photo updated successfully!",
+    "bioLabel": "Bio",
+    "noBio": "No bio added yet.",
+    "memberSince": "Member Since",
+    "accountStatus": "Account Status",
+    "verifiedStudent": "Verified Account",
+    "notSet": "Not added"
+  },
+  "settings": {
+    "accountMenuTitle": "Account & Marketplace Menu",
+    "accountMenuSub": "Quickly jump to your profile, listings, requests, or campus safety guides.",
+    "securityTitle": "Security & Password",
+    "accountInfoTitle": "Account Overview",
+    "signedInAs": "Signed in as",
+    "changePasswordBtn": "Change Password"
   },
   "common": {
     "loading": "Loading...",
-    "save": "Save",
+    "save": "Save Changes",
+    "cancel": "Cancel",
     "saved": "Saved successfully!",
     "errorGeneric": "Something went wrong. Please try again."
   }

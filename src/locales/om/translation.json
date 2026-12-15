@@ -9,6 +9,7 @@
   "nav": {
     "home": "Mana",
     "browse": "Meeshaalee Ilaali",
+    "products": "Meeshaalee",
     "sell": "Meeshaa Gurguri",
     "dashboard": "Daashboordii",
     "myProducts": "Meeshaalee Koo",
@@ -202,18 +203,33 @@
       "requests": "Gaaffii Bittaa",
       "reports": "Gabaasawwan",
       "announcements": "Beeksisawwan",
-      "settings": "Qindaa'ina Websaayitii fi Nageenyaa",
       "logs": "Galmee Sochii"
-    },
-    "updatePasswordTitle": "Jecha Darbii Bulchaa Jijjiiri",
-    "updatePasswordDesc": "Yeroo barbaaddetti asitti jecha darbii kee jijjiiri. Yoo dagatte fuula seensaa irratti OTP Gmailtiin haaromsi.",
-    "newPassword": "Jecha Darbii Haaraa",
-    "confirmPassword": "Jecha Darbii Mirkaneessi",
-    "savePassword": "Jecha Darbii Haaromsi"
+    }
+  },
+  "profile": {
+    "editProfile": "Piroofaayilii Sirreessi",
+    "changePhoto": "Suuraa Jijjiiri",
+    "uploading": "Fe'aa jira...",
+    "photoUpdated": "Suuraan piroofaayilii milkaa'inaan haaromfameera!",
+    "bioLabel": "Ibsa Gabaabaa (Bio)",
+    "noBio": "Ibsi hin dabalamne.",
+    "memberSince": "Miseensa Erga",
+    "accountStatus": "Haala Akkaawuntii",
+    "verifiedStudent": "Akkaawuntii Mirkanaa'e",
+    "notSet": "Hin guutamne"
+  },
+  "settings": {
+    "accountMenuTitle": "Menu Akkaawuntii fi Gabaa",
+    "accountMenuSub": "Gara piroofaayilii, meeshaalee kee, gaaffiiwwan ykn qajeelfama nageenyaa saffisaan deemi.",
+    "securityTitle": "Nageenya fi Jecha Darbii",
+    "accountInfoTitle": "Waliigala Akkaawuntii",
+    "signedInAs": "Kan itti seename",
+    "changePasswordBtn": "Jecha Darbii Jijjiiri"
   },
   "common": {
     "loading": "Fe'aa jira...",
-    "save": "Olkaa'i",
+    "save": "Jijjiirama Olkaa'i",
+    "cancel": "Haqi",
     "saved": "Milkaa'inaan olkaa'ameera!",
     "errorGeneric": "Dogoggorri uumameera. Irra deebi'ii yaali."
   }

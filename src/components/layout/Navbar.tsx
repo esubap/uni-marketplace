@@ -23,6 +23,7 @@ import { NotificationsBell } from '@/components/common/NotificationsBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import i18n, { saveLanguagePreference } from '@/locales/i18n';
+import { updateOwnProfile } from '@/services/authService';
 import type { LanguageCode } from '@/types';
 import { cn } from '@/utils/cn';
 
@@ -75,6 +76,9 @@ export function Navbar() {
     saveLanguagePreference(code);
     setLangOpen(false);
     setMobileLangOpen(false);
+    if (user) {
+      void updateOwnProfile(user.id, { preferred_language: code }).catch(() => undefined);
+    }
   };
 
   const desktopLinks = [
@@ -86,10 +90,10 @@ export function Navbar() {
 
   const mobileBottomLinks = [
     { to: '/', label: t('nav.home'), icon: Home, end: true },
-    { to: '/products', label: i18n.language === 'en' ? 'Browse' : t('nav.browse'), icon: ShoppingBag },
+    { to: '/products', label: t('nav.products'), icon: ShoppingBag },
     { to: '/sell', label: t('nav.sell'), icon: PlusCircle },
     { to: '/messages', label: t('nav.messages'), icon: MessageSquare },
-    { to: user ? '/dashboard' : '/auth?mode=login', label: user ? t('nav.dashboard') : t('nav.login'), icon: user ? LayoutDashboard : User },
+    { to: user ? '/profile' : '/auth?mode=login', label: user ? t('nav.profile') : t('nav.login'), icon: User },
   ];
 
   return (

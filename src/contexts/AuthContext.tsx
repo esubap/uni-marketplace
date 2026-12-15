@@ -7,7 +7,6 @@ import {
   type ReactNode,
 } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import i18n, { saveLanguagePreference } from '@/locales/i18n';
 import { fetchProfileById } from '@/services/authService';
 import { supabase } from '@/services/supabase';
 import type { UserProfile } from '@/types';
@@ -38,12 +37,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         prof = await fetchProfileById(userId);
       }
       setProfile(prof);
-      if (prof) {
-        if (prof.preferred_language && prof.preferred_language !== i18n.language) {
-          void i18n.changeLanguage(prof.preferred_language);
-          saveLanguagePreference(prof.preferred_language);
-        }
-      }
     } catch (err) {
       console.error('Failed to sync profile:', err);
       setProfile(null);

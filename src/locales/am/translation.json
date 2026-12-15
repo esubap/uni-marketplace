@@ -9,6 +9,7 @@
   "nav": {
     "home": "መነሻ",
     "browse": "እቃዎችን ይመልከቱ",
+    "products": "እቃዎች",
     "sell": "እቃ ይሽጡ",
     "dashboard": "ዳሽቦርድ",
     "myProducts": "የእኔ እቃዎች",
@@ -202,18 +203,33 @@
       "requests": "የግዢ ጥያቄዎች",
       "reports": "ሪፖርቶች",
       "announcements": "ማስታወቂያዎች",
-      "settings": "የጣቢያ እና ደህንነት ቅንብሮች",
       "logs": "የእንቅስቃሴ መዝገብ"
-    },
-    "updatePasswordTitle": "የአስተዳዳሪ የይለፍ ቃል ቀይር",
-    "updatePasswordDesc": "የይለፍ ቃልዎን በማንኛውም ጊዜ እዚህ መቀየር ይችላሉ። ከረሱ በመግቢያ ገጹ ላይ በGmail OTP ዳግም ማስጀመር ይችላሉ።",
-    "newPassword": "አዲስ የይለፍ ቃል",
-    "confirmPassword": "አዲሱን የይለፍ ቃል ያረጋግጡ",
-    "savePassword": "የአስተዳዳሪ የይለፍ ቃል አዘምን"
+    }
+  },
+  "profile": {
+    "editProfile": "መገለጫ አስተካክል",
+    "changePhoto": "ፎቶ ቀይር",
+    "uploading": "በመጫን ላይ...",
+    "photoUpdated": "የመገለጫ ፎቶ በተሳካ ሁኔታ ተዘምኗል!",
+    "bioLabel": "አጭር መግለጫ (Bio)",
+    "noBio": "ገና ምንም መግለጫ አልተጨመረም።",
+    "memberSince": "የተቀላቀሉበት ቀን",
+    "accountStatus": "የመለያ ሁኔታ",
+    "verifiedStudent": "የተረጋገጠ መለያ",
+    "notSet": "አልተሞላም"
+  },
+  "settings": {
+    "accountMenuTitle": "የመለያ እና የገበያ ምናሌ",
+    "accountMenuSub": "ወደ መገለጫዎ፣ እቃዎችዎ፣ ጥያቄዎችዎ ወይም የደህንነት መመሪያዎች በፍጥነት ይሂዱ።",
+    "securityTitle": "ደህንነት እና የይለፍ ቃል",
+    "accountInfoTitle": "የመለያ አጠቃላይ መረጃ",
+    "signedInAs": "የገቡት በ",
+    "changePasswordBtn": "የይለፍ ቃል ቀይር"
   },
   "common": {
     "loading": "በመጫን ላይ...",
-    "save": "አስቀምጥ",
+    "save": "ለውጦችን አስቀምጥ",
+    "cancel": "ሰርዝ",
     "saved": "በተሳካ ሁኔታ ተቀምጧል!",
     "errorGeneric": "ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።"
   }
