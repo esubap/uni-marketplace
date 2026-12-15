@@ -1,0 +1,443 @@
+import { supabase } from '@/services/supabase';
+import type {
+  AnnouncementItem,
+  CategoryItem,
+  ChatMessageItem,
+  ConversationItem,
+  NotificationItem,
+  ProductCondition,
+  ProductItem,
+  ProductStatus,
+  PurchaseRequestItem,
+  PurchaseRequestStatus,
+  UserProfile,
+} from '@/types';
+import { compressImageToWebp, validateImageFile } from '@/utils/image';
+
+function requireClient() {
+  if (!supabase) {
+    throw new Error('Supabase is not configured in uni-marketplace/.env yet.');
+  }
+  return supabase;
+}
+
+export async function fetchCategories(): Promise<CategoryItem[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('categories')
+    .select('*')
+    .eq('status', 'active')
+    .order('id', { ascending: true });
+  return (data ?? []) as CategoryItem[];
+}
+
+export async function fetchSiteSettings(): Promise<Record<string, string>> {
+  if (!supabase) return {};
+  const { data } = await supabase.from('site_settings').select('key, value');
+  const map: Record<string, string> = {};
+  for (const row of (data ?? []) as Array<{ key: string; value: string }>) {
+    map[row.key] = row.value;
+  }
+  return map;
+}
+
+export async function fetchActiveAnnouncements(): Promise<AnnouncementItem[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('announcements')
+    .select('*')
+    .eq('is_active', true)
+    .order('created_at', { ascending: false })
+    .limit(3);
+  return (data ?? []) as AnnouncementItem[];
+}
+
+export async function fetchProducts(filters?: {
+  search?: string;
+  categoryId?: number;
+  condition?: string;
+  location?: string;
+  sort?: 'newest' | 'price_low' | 'price_high';
+  userId?: string;
+  includeAllStatuses?: boolean;
+  limit?: number;
+}): Promise<ProductItem[]> {
+  if (!supabase) return [];
+
+  let query = supabase
+    .from('products')
+    .select('*, seller:profiles(*), category:categories(*)');
+
+  if (!filters?.includeAllStatuses) {
+    query = query.eq('status', 'active');
+  }
+  if (filters?.userId) {
+    query = query.eq('user_id', filters.userId);
+  }
+  if (filters?.categoryId && filters.categoryId > 0) {
+    query = query.eq('category_id', filters.categoryId);
+  }
+  if (filters?.condition) {
+    query = query.eq('condition', filters.condition);
+  }
+  if (filters?.location?.trim()) {
+    query = query.ilike('location', `%${filters.location.trim()}%`);
+  }
+  if (filters?.search?.trim()) {
+    const q = filters.search.trim();
+    query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,location.ilike.%${q}%`);
+  }
+
+  if (filters?.sort === 'price_low') {
+    query = query.order('price', { ascending: true });
+  } else if (filters?.sort === 'price_high') {
+    query = query.order('price', { ascending: false });
+  } else {
+    query = query.order('created_at', { ascending: false });
+  }
+
+  query = query.limit(filters?.limit ?? 60);
+  const { data, error } = await query;
+  if (error || !data) return [];
+  return data as ProductItem[];
+}
+
+export async function fetchProductById(productId: string): Promise<ProductItem | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('products')
+    .select('*, seller:profiles(*), category:categories(*)')
+    .eq('id', productId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return data as ProductItem;
+}
+
+export async function incrementProductViews(productId: string): Promise<void> {
+  if (!supabase) return;
+  await supabase.rpc('increment_product_views', { p_product_id: productId });
+}
+
+export async function uploadProductImages(userId: string, files: File[]): Promise<string[]> {
+  const client = requireClient();
+  const urls: string[] = [];
+
+  for (const file of files.slice(0, 4)) {
+    const check = validateImageFile(file, 5);
+    if (!check.valid) throw new Error(check.error ?? 'Invalid image');
+    const compressed = await compressImageToWebp(file, 1080);
+    const path = `${userId}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
+
+    const { error } = await client.storage
+      .from('product-images')
+      .upload(path, compressed, { contentType: 'image/webp' });
+    if (error) throw new Error(error.message);
+    urls.push(client.storage.from('product-images').getPublicUrl(path).data.publicUrl);
+  }
+
+  return urls;
+}
+
+export async function createProduct(payload: {
+  userId: string;
+  categoryId: number;
+  title: string;
+  description: string;
+  price: number;
+  condition: ProductCondition;
+  location: string;
+  imageUrls: string[];
+}): Promise<ProductItem> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('products')
+    .insert({
+      user_id: payload.userId,
+      category_id: payload.categoryId,
+      title: payload.title.trim(),
+      description: payload.description.trim(),
+      price: payload.price,
+      condition: payload.condition,
+      location: payload.location.trim(),
+      image_urls: payload.imageUrls,
+      status: 'active',
+    })
+    .select('*')
+    .single();
+
+  if (error || !data) throw new Error(error?.message ?? 'Could not create listing.');
+  return data as ProductItem;
+}
+
+export async function updateProduct(
+  productId: string,
+  updates: Partial<{
+    category_id: number;
+    title: string;
+    description: string;
+    price: number;
+    condition: ProductCondition;
+    location: string;
+    image_urls: string[];
+    status: ProductStatus;
+  }>
+): Promise<ProductItem> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('products')
+    .update(updates)
+    .eq('id', productId)
+    .select('*')
+    .single();
+
+  if (error || !data) throw new Error(error?.message ?? 'Could not update listing.');
+  return data as ProductItem;
+}
+
+export async function deleteProduct(productId: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('products').delete().eq('id', productId);
+  if (error) throw new Error(error.message);
+}
+
+// Favorites
+export async function fetchFavoriteProductIds(userId: string): Promise<string[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('favorites')
+    .select('product_id')
+    .eq('user_id', userId);
+  return (data ?? []).map((r) => r.product_id as string);
+}
+
+export async function fetchFavoriteProducts(userId: string): Promise<ProductItem[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('favorites')
+    .select('product:products(*, seller:profiles(*), category:categories(*))')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  return ((data ?? []) as unknown as Array<{ product: ProductItem | null }>)
+    .map((r) => r.product)
+    .filter((p): p is ProductItem => Boolean(p));
+}
+
+export async function toggleFavorite(userId: string, productId: string, currentlySaved: boolean) {
+  const client = requireClient();
+  if (currentlySaved) {
+    await client.from('favorites').delete().eq('user_id', userId).eq('product_id', productId);
+    return false;
+  }
+  await client.from('favorites').upsert(
+    { user_id: userId, product_id: productId },
+    { onConflict: 'user_id,product_id' }
+  );
+  return true;
+}
+
+// Purchase Requests
+export async function createPurchaseRequest(payload: {
+  productId: string;
+  buyerId: string;
+  sellerId: string;
+  offeredPrice: number;
+  meetingLocation: string;
+  preferredDate?: string;
+  message?: string;
+}): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('purchase_requests').insert({
+    product_id: payload.productId,
+    buyer_id: payload.buyerId,
+    seller_id: payload.sellerId,
+    offered_price: payload.offeredPrice,
+    meeting_location: payload.meetingLocation.trim() || null,
+    preferred_date: payload.preferredDate || null,
+    message: payload.message?.trim() || null,
+    status: 'pending',
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function fetchPurchaseRequestsForUser(userId: string): Promise<{
+  incoming: PurchaseRequestItem[];
+  outgoing: PurchaseRequestItem[];
+}> {
+  if (!supabase) return { incoming: [], outgoing: [] };
+  const { data, error } = await supabase
+    .from('purchase_requests')
+    .select(
+      '*, product:products(*), buyer:profiles!purchase_requests_buyer_id_fkey(*), seller:profiles!purchase_requests_seller_id_fkey(*)'
+    )
+    .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
+    .order('created_at', { ascending: false });
+
+  if (error || !data) return { incoming: [], outgoing: [] };
+  const rows = data as PurchaseRequestItem[];
+  return {
+    incoming: rows.filter((r) => r.seller_id === userId),
+    outgoing: rows.filter((r) => r.buyer_id === userId),
+  };
+}
+
+export async function updatePurchaseRequestStatus(
+  requestId: string,
+  status: PurchaseRequestStatus
+): Promise<void> {
+  const client = requireClient();
+  const { error } = await client
+    .from('purchase_requests')
+    .update({ status })
+    .eq('id', requestId);
+  if (error) throw new Error(error.message);
+}
+
+// Chat & Messaging
+export async function getOrCreateConversation(
+  productId: string | null,
+  sellerId: string
+): Promise<string> {
+  const client = requireClient();
+  const { data, error } = await client.rpc('get_or_create_marketplace_conversation', {
+    p_product_id: productId,
+    p_seller_id: sellerId,
+  });
+  if (error || !data) throw new Error(error?.message ?? 'Could not open conversation.');
+  return data as string;
+}
+
+export async function fetchConversationsForUser(userId: string): Promise<ConversationItem[]> {
+  if (!supabase) return [];
+  const { data: convData, error } = await supabase
+    .from('conversations')
+    .select(
+      '*, product:products(*), buyer:profiles!conversations_buyer_id_fkey(*), seller:profiles!conversations_seller_id_fkey(*)'
+    )
+    .or(`buyer_id.eq.${userId},seller_id.eq.${userId}`)
+    .order('updated_at', { ascending: false });
+
+  if (error || !convData || convData.length === 0) return [];
+
+  const convIds = convData.map((c) => c.id as string);
+  const { data: msgsData } = await supabase
+    .from('messages')
+    .select('*')
+    .in('conversation_id', convIds)
+    .order('created_at', { ascending: false })
+    .limit(150);
+
+  const msgs = (msgsData ?? []) as ChatMessageItem[];
+
+  return (
+    convData as Array<
+      ConversationItem & { buyer?: UserProfile | null; seller?: UserProfile | null }
+    >
+  ).map((c) => {
+    const convMsgs = msgs.filter((m) => m.conversation_id === c.id);
+    const otherUser = c.buyer_id === userId ? c.seller ?? null : c.buyer ?? null;
+    const unread = convMsgs.filter((m) => m.sender_id !== userId && !m.is_read).length;
+    return {
+      ...c,
+      other_user: otherUser,
+      last_message: convMsgs[0] ?? null,
+      unread_count: unread,
+    };
+  });
+}
+
+export async function fetchMessages(conversationId: string): Promise<ChatMessageItem[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('messages')
+    .select('*')
+    .eq('conversation_id', conversationId)
+    .order('created_at', { ascending: true })
+    .limit(120);
+  return (data ?? []) as ChatMessageItem[];
+}
+
+export async function sendMessage(
+  conversationId: string,
+  senderId: string,
+  content: string
+): Promise<ChatMessageItem> {
+  const client = requireClient();
+  const { data, error } = await client
+    .from('messages')
+    .insert({
+      conversation_id: conversationId,
+      sender_id: senderId,
+      content: content.trim(),
+    })
+    .select('*')
+    .single();
+  if (error || !data) throw new Error(error?.message ?? 'Could not send message.');
+
+  await client
+    .from('conversations')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('id', conversationId);
+
+  return data as ChatMessageItem;
+}
+
+export async function markConversationMessagesRead(conversationId: string, userId: string) {
+  if (!supabase) return;
+  await supabase
+    .from('messages')
+    .update({ is_read: true })
+    .eq('conversation_id', conversationId)
+    .neq('sender_id', userId)
+    .eq('is_read', false);
+}
+
+// Notifications & Reports
+export async function fetchNotifications(userId: string): Promise<NotificationItem[]> {
+  if (!supabase) return [];
+  const { data } = await supabase
+    .from('notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  return (data ?? []) as NotificationItem[];
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  if (!supabase) return;
+  await supabase.from('notifications').update({ is_read: true }).eq('id', notificationId);
+}
+
+export async function markAllNotificationsRead(userId: string): Promise<void> {
+  if (!supabase) return;
+  await supabase
+    .from('notifications')
+    .update({ is_read: true })
+    .eq('user_id', userId)
+    .eq('is_read', false);
+}
+
+export async function deleteNotification(notificationId: string): Promise<void> {
+  if (!supabase) return;
+  await supabase.from('notifications').delete().eq('id', notificationId);
+}
+
+export async function submitReport(payload: {
+  reporterId: string;
+  reportedUserId?: string | null;
+  productId?: string | null;
+  reason: string;
+  description?: string;
+}): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('reports').insert({
+    reporter_id: payload.reporterId,
+    reported_user_id: payload.reportedUserId ?? null,
+    product_id: payload.productId ?? null,
+    reason: payload.reason.trim(),
+    description: payload.description?.trim() || null,
+    status: 'pending',
+  });
+  if (error) throw new Error(error.message);
+}

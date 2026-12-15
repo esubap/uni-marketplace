@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Ethiopic', system-ui, sans-serif;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+}
+
+@layer components {
+  .uni-card {
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card transition-all duration-200 dark:border-navy-700/80 dark:bg-navy-850;
+  }
+
+  .uni-surface {
+    @apply rounded-2xl border border-slate-200/80 bg-slate-50 dark:border-navy-700/60 dark:bg-navy-800/70;
+  }
+
+  .uni-input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 dark:border-navy-700 dark:bg-navy-800 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-teal-400;
+  }
+
+  /* Keep browser autofill consistent with dark/light mode instead of flashing bright white */
+  .dark .uni-input:-webkit-autofill,
+  .dark .uni-input:-webkit-autofill:hover,
+  .dark .uni-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #ffffff;
+    -webkit-box-shadow: 0 0 0px 1000px #152238 inset;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  .uni-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-glow transition-all duration-200 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .uni-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100 dark:hover:bg-navy-700;
+  }
+}

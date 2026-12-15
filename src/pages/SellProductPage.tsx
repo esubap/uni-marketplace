@@ -1,0 +1,236 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { PageBackHeader } from '@/components/common/PageBackHeader';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  createProduct,
+  fetchCategories,
+  fetchProductById,
+  updateProduct,
+  uploadProductImages,
+} from '@/services/marketplaceService';
+import type { CategoryItem, ProductCondition } from '@/types';
+
+const CONDITIONS: ProductCondition[] = ['Brand New', 'Like New', 'Good', 'Used', 'Needs Repair'];
+
+export function SellProductPage() {
+  const { id } = useParams();
+  const isEditing = Boolean(id);
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [title, setTitle] = useState('');
+  const [categoryId, setCategoryId] = useState(1);
+  const [price, setPrice] = useState('');
+  const [condition, setCondition] = useState<ProductCondition>('Good');
+  const [location, setLocation] = useState('');
+  const [description, setDescription] = useState('');
+  const [existingUrls, setExistingUrls] = useState<string[]>([]);
+  const [files, setFiles] = useState<File[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchCategories().then((cats) => {
+      setCategories(cats);
+      if (cats[0] && !isEditing) setCategoryId(cats[0].id);
+    });
+  }, [isEditing]);
+
+  useEffect(() => {
+    if (!id) return;
+    void fetchProductById(id).then((item) => {
+      if (!item) return;
+      setTitle(item.title);
+      setCategoryId(item.category_id);
+      setPrice(String(item.price));
+      setCondition(item.condition);
+      setLocation(item.location);
+      setDescription(item.description);
+      setExistingUrls(item.image_urls ?? []);
+    });
+  }, [id]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setBusy(true);
+    setErrorMsg(null);
+    try {
+      const uploaded = files.length > 0 ? await uploadProductImages(user.id, files) : [];
+      const finalImages = [...existingUrls, ...uploaded].slice(0, 4);
+
+      if (isEditing && id) {
+        await updateProduct(id, {
+          category_id: categoryId,
+          title,
+          description,
+          price: Number(price) || 0,
+          condition,
+          location,
+          image_urls: finalImages,
+        });
+        navigate(`/products/${id}`);
+      } else {
+        const created = await createProduct({
+          userId: user.id,
+          categoryId,
+          title,
+          description,
+          price: Number(price) || 0,
+          condition,
+          location,
+          imageUrls: finalImages,
+        });
+        navigate(`/products/${created.id}`);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+      <PageBackHeader
+        title={isEditing ? t('market.editTitle') : t('market.addTitle')}
+        backTo={isEditing ? '/my-products' : '/'}
+      />
+
+      <form onSubmit={handleSubmit} className="uni-card space-y-4 p-6">
+        {errorMsg && (
+          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-bold">{t('market.titleLabel')} *</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Engineering Calculus Textbook / HP Laptop"
+              className="uni-input"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold">{t('market.categoryLabel')} *</label>
+            <select
+              value={categoryId}
+              onChange={(e) => setCategoryId(Number(e.target.value))}
+              className="uni-input"
+            >
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {i18n.language === 'am' ? cat.name_am : i18n.language === 'om' ? cat.name_om : cat.name_en}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold">{t('market.priceLabel')} *</label>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              required
+              value={price}
+              onChange={(e) => setPrice(e.target.value)}
+              placeholder="500"
+              className="uni-input"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold">{t('market.conditionLabel')} *</label>
+            <select
+              value={condition}
+              onChange={(e) => setCondition(e.target.value as ProductCondition)}
+              className="uni-input"
+            >
+              {CONDITIONS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-bold">{t('market.locationLabel')} *</label>
+            <input
+              type="text"
+              required
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="e.g., Main Library / Dormitory Block / Student Lounge"
+              className="uni-input"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-bold">{t('market.descLabel')} *</label>
+            <textarea
+              rows={4}
+              required
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Describe specs, condition, and included accessories..."
+              className="uni-input"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-xs font-bold">{t('market.photosLabel')}</label>
+            {existingUrls.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {existingUrls.map((url) => (
+                  <div key={url} className="relative h-20 w-24 overflow-hidden rounded-xl border">
+                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => setExistingUrls((prev) => prev.filter((u) => u !== url))}
+                      className="absolute right-1 top-1 rounded-full bg-rose-600 p-1 text-white"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-xs font-bold text-slate-600 hover:border-teal-500 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300">
+              <ImagePlus className="h-5 w-5 text-teal-600" />
+              <span>
+                {files.length > 0
+                  ? `${files.length} image(s) selected`
+                  : 'Select JPG / PNG / WebP photos'}
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="hidden"
+                onChange={(e) => setFiles(Array.from(e.target.files ?? []).slice(0, 4))}
+              />
+            </label>
+          </div>
+        </div>
+
+        <button type="submit" disabled={busy} className="uni-btn-primary w-full py-3">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          <span>{isEditing ? t('market.saveBtn') : t('market.publishBtn')}</span>
+        </button>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,100 @@
+import { Eye, Heart, MapPin, Tag } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import type { ProductItem } from '@/types';
+
+interface ProductCardProps {
+  product: ProductItem;
+  isFavorite?: boolean;
+  onToggleFavorite?: (productId: string) => void;
+}
+
+export function ProductCard({ product, isFavorite = false, onToggleFavorite }: ProductCardProps) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const catName =
+    lang === 'am'
+      ? product.category?.name_am
+      : lang === 'om'
+        ? product.category?.name_om
+        : product.category?.name_en;
+
+  const coverUrl = product.image_urls?.[0];
+
+  return (
+    <div className="uni-card group flex flex-col overflow-hidden hover:-translate-y-0.5">
+      <Link to={`/products/${product.id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-navy-800">
+        {coverUrl ? (
+          <img
+            src={coverUrl}
+            alt={product.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
+            <Tag className="h-8 w-8" />
+            <span className="text-xs font-semibold">Uni Marketplace</span>
+          </div>
+        )}
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-800 shadow-sm dark:bg-navy-900/90 dark:text-slate-100">
+          {product.condition}
+        </span>
+        {product.status !== 'active' && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
+            {product.status}
+          </span>
+        )}
+      </Link>
+
+      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
+        <div className="space-y-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <Link
+              to={`/products/${product.id}`}
+              className="line-clamp-1 text-sm font-extrabold text-slate-900 hover:text-teal-600 dark:text-white dark:hover:text-teal-400"
+            >
+              {product.title}
+            </Link>
+            {onToggleFavorite && (
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(product.id)}
+                aria-label="Toggle favorite"
+                className="shrink-0 rounded-lg p-1 text-slate-400 transition-colors hover:text-rose-500"
+              >
+                <Heart className={`h-4 w-4 ${isFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+              </button>
+            )}
+          </div>
+
+          <p className="text-lg font-extrabold text-teal-600 dark:text-teal-400">
+            {Number(product.price).toLocaleString()} {t('market.currency')}
+          </p>
+
+          <p className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+            {product.description}
+          </p>
+        </div>
+
+        <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1 truncate">
+            <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
+            <span className="truncate">
+              {product.location || (product.seller?.username ? `@${product.seller.username}` : 'Campus Meetup')}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <Eye className="h-3 w-3" />
+            <span>{product.views_count}</span>
+          </span>
+        </div>
+        {catName && (
+          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            {catName}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}

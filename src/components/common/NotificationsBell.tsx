@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { Bell, CheckCheck, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '@/contexts/AuthContext';
+import {
+  deleteNotification,
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/services/marketplaceService';
+import { supabase } from '@/services/supabase';
+import type { NotificationItem } from '@/types';
+import { cn } from '@/utils/cn';
+
+export function NotificationsBell() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const instanceId = useId();
+
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [open]);
+
+  const load = useCallback(async () => {
+    if (!user) {
+      setItems([]);
+      return;
+    }
+    try {
+      const list = await fetchNotifications(user.id);
+      setItems(list);
+    } catch {
+      // Ignore transient notification fetch errors
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+    void load();
+
+    const uniqueTopic = `market_notif_${user.id}_${instanceId}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    let channel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+    try {
+      if (supabase) {
+        channel = supabase
+          .channel(uniqueTopic)
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'notifications',
+              filter: `user_id=eq.${user.id}`,
+            },
+            (payload) => {
+              if (payload.new && typeof payload.new === 'object' && 'id' in payload.new) {
+                setItems((prev) => [payload.new as NotificationItem, ...prev].slice(0, 25));
+              }
+            }
+          )
+          .subscribe();
+      }
+    } catch (err) {
+      console.warn('Notification realtime subscription skipped:', err);
+    }
+
+    const timer = window.setInterval(() => void load(), 10000);
+    return () => {
+      window.clearInterval(timer);
+      if (channel && supabase) void supabase.removeChannel(channel);
+    };
+  }, [instanceId, load, user]);
+
+  if (!user) return null;
+  const unread = items.filter((n) => !n.is_read).length;
+
+  const handleToggleOpen = () => {
+    setOpen((prev) => {
+      const next = !prev;
+      if (next && unread > 0) {
+        setItems((list) => list.map((n) => ({ ...n, is_read: true })));
+        void markAllNotificationsRead(user.id);
+      }
+      return next;
+    });
+  };
+
+  const handleClick = async (item: NotificationItem) => {
+    if (!item.is_read) {
+      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)));
+      await markNotificationRead(item.id);
+    }
+    setOpen(false);
+    if (item.link) navigate(item.link);
+  };
+
+  const handleDismiss = async (id: string) => {
+    setItems((prev) => prev.filter((n) => n.id !== id));
+    await deleteNotification(id);
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={handleToggleOpen}
+        aria-label={t('nav.notifications')}
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+      >
+        <Bell className="h-4 w-4" />
+        {unread > 0 && (
+          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white">
+            {unread > 9 ? '9+' : unread}
+          </span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 z-50 mt-2 w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-navy-700 dark:bg-navy-900">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3.5 py-2.5 dark:border-navy-700">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label={t('nav.closeMenu')}
+                title="Close"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-rose-500/20 dark:hover:text-rose-300"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+              <span className="text-xs font-extrabold">{t('nav.notifications')}</span>
+            </div>
+            {unread > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setItems((prev) => prev.map((n) => ({ ...n, is_read: true })));
+                  void markAllNotificationsRead(user.id);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-600 hover:underline dark:text-teal-400"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                <span>Mark all read</span>
+              </button>
+            )}
+          </div>
+          <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-navy-800">
+            {items.length === 0 ? (
+              <p className="p-5 text-center text-xs text-slate-500">No notifications yet.</p>
+            ) : (
+              items.map((item) => (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'flex items-start gap-2 px-3.5 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-navy-800',
+                    !item.is_read && 'bg-teal-50/60 dark:bg-teal-500/10'
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleClick(item)}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">{item.title}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{item.body}</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDismiss(item.id)}
+                    aria-label="Remove notification"
+                    title="Remove"
+                    className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

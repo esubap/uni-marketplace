@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import {
+  Globe,
+  Heart,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Moon,
+  PlusCircle,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  Sun,
+  User,
+  X,
+} from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { NotificationsBell } from '@/components/common/NotificationsBell';
+import { useAuth } from '@/contexts/AuthContext';
+import { useTheme } from '@/contexts/ThemeContext';
+import i18n, { saveLanguagePreference } from '@/locales/i18n';
+import type { LanguageCode } from '@/types';
+import { cn } from '@/utils/cn';
+
+const LANGUAGES: Array<{ code: LanguageCode; label: string }> = [
+  { code: 'en', label: 'EN' },
+  { code: 'am', label: 'አማ' },
+  { code: 'om', label: 'ORO' },
+];
+
+export function Navbar() {
+  const { t } = useTranslation();
+  const { user, profile, signOut } = useAuth();
+  const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  const handleSignOut = async () => {
+    setMobileOpen(false);
+    await signOut();
+    navigate('/auth?mode=login', { replace: true });
+  };
+
+  const isStaff = Boolean(
+    (profile && ['admin', 'moderator'].includes(profile.role)) ||
+      user?.email?.trim().toLowerCase() === 'sesuba21@gmail.com'
+  );
+
+  const changeLang = (code: LanguageCode) => {
+    void i18n.changeLanguage(code);
+    saveLanguagePreference(code);
+  };
+
+  const desktopLinks = [
+    { to: '/', label: t('nav.home'), icon: Home, end: true },
+    { to: '/products', label: t('nav.browse'), icon: ShoppingBag },
+    { to: '/how-it-works', label: t('nav.howItWorks'), icon: Globe },
+    { to: '/safety-tips', label: t('nav.safetyTips'), icon: ShieldCheck },
+  ];
+
+  const mobileBottomLinks = [
+    { to: '/', label: t('nav.home'), icon: Home, end: true },
+    { to: '/products', label: t('nav.browse'), icon: ShoppingBag },
+    { to: '/sell', label: t('nav.sell'), icon: PlusCircle },
+    { to: '/messages', label: t('nav.messages'), icon: MessageSquare },
+    { to: user ? '/dashboard' : '/auth?mode=login', label: user ? t('nav.dashboard') : t('nav.login'), icon: user ? LayoutDashboard : User },
+  ];
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md dark:border-navy-700/80 dark:bg-navy-900/95">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+          {/* Brand Logo */}
+          <Link to="/" className="flex items-center gap-2.5 shrink-0" onClick={() => setMobileOpen(false)}>
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-blue-600 text-white shadow-sm">
+              <ShoppingBag className="h-5 w-5" />
+            </div>
+            <div className="leading-tight">
+              <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base">
+                Uni <span className="text-teal-600 dark:text-teal-400">Marketplace</span>
+              </p>
+              <p className="hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 sm:block">
+                All Universities Student Hub
+              </p>
+            </div>
+          </Link>
+
+          {/* Desktop Center Navigation */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main navigation">
+            {desktopLinks.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    cn(
+                      'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors',
+                      isActive
+                        ? 'bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-navy-800 dark:hover:text-white'
+                    )
+                  }
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
+
+          {/* Front Right-Side Controls (Easy Sign In / Register or Authenticated Quick Actions) */}
+          <div className="hidden items-center gap-2 md:flex">
+            {/* Language compact pills */}
+            <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 dark:border-navy-700 dark:bg-navy-800">
+              {LANGUAGES.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => changeLang(l.code)}
+                  className={cn(
+                    'rounded-lg px-2 py-1 text-[11px] font-bold transition-colors',
+                    i18n.language === l.code
+                      ? 'bg-teal-600 text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  )}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t('theme.switchToLight') : t('theme.switchToDark')}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+            >
+              {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            {user ? (
+              <>
+                <Link to="/sell" className="uni-btn-primary px-3.5 py-2 text-xs">
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>{t('nav.sell')}</span>
+                </Link>
+                <Link
+                  to="/messages"
+                  title={t('nav.messages')}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </Link>
+                <NotificationsBell />
+                <Link
+                  to="/dashboard"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
+                >
+                  <LayoutDashboard className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <span>{t('nav.dashboard')}</span>
+                </Link>
+                {isStaff && (
+                  <Link
+                    to="/admin"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <span>{t('nav.admin')}</span>
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>{t('nav.logout')}</span>
+                </button>
+              </>
+            ) : (
+              /* Prominent Front-Right Sign In & Register Box */
+              <div className="flex items-center gap-2 rounded-2xl border border-teal-200/80 bg-teal-50/60 p-1 dark:border-teal-500/30 dark:bg-navy-800">
+                <Link
+                  to="/auth?mode=login"
+                  className="rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-teal-700 transition-colors hover:bg-white dark:text-teal-300 dark:hover:bg-navy-700"
+                >
+                  {t('nav.login')}
+                </Link>
+                <Link
+                  to="/auth?mode=register"
+                  className="uni-btn-primary px-4 py-1.5 text-xs shadow-none"
+                >
+                  {t('nav.register')}
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Top Controls */}
+          <div className="flex items-center gap-2 md:hidden">
+            {!user && (
+              <Link to="/auth?mode=login" className="uni-btn-primary px-3 py-1.5 text-xs">
+                {t('nav.login')}
+              </Link>
+            )}
+            <NotificationsBell />
+            <button
+              type="button"
+              onClick={() => setMobileOpen((p) => !p)}
+              aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.menu')}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+            >
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer */}
+        {mobileOpen && (
+          <div className="border-t border-slate-200 bg-white px-4 py-4 animate-fade-up dark:border-navy-700 dark:bg-navy-900 md:hidden">
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { to: '/', label: t('nav.home'), icon: Home },
+                { to: '/products', label: t('nav.browse'), icon: ShoppingBag },
+                { to: '/sell', label: t('nav.sell'), icon: PlusCircle },
+                { to: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
+                { to: '/messages', label: t('nav.messages'), icon: MessageSquare },
+                { to: '/favorites', label: t('nav.favorites'), icon: Heart },
+                { to: '/profile', label: t('nav.profile'), icon: User },
+                { to: '/settings', label: t('nav.settings'), icon: Settings },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 dark:bg-navy-850 dark:text-slate-200"
+                  >
+                    <Icon className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+              {isStaff && (
+                <Link
+                  to="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>{t('nav.admin')}</span>
+                </Link>
+              )}
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 dark:border-navy-700">
+              <div className="flex gap-1">
+                {LANGUAGES.map((l) => (
+                  <button
+                    key={l.code}
+                    type="button"
+                    onClick={() => changeLang(l.code)}
+                    className={cn(
+                      'rounded-lg px-2.5 py-1 text-xs font-bold',
+                      i18n.language === l.code
+                        ? 'bg-teal-600 text-white'
+                        : 'bg-slate-100 text-slate-700 dark:bg-navy-800 dark:text-slate-200'
+                    )}
+                  >
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="uni-btn-secondary px-3 py-1.5 text-xs"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
+                <span>{theme === 'dark' ? t('theme.light') : t('theme.dark')}</span>
+              </button>
+            </div>
+
+            <div className="mt-3">
+              {user ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="uni-btn-secondary w-full justify-center text-xs"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>{t('nav.logout')}</span>
+                </button>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/auth?mode=login"
+                    onClick={() => setMobileOpen(false)}
+                    className="uni-btn-secondary justify-center text-xs"
+                  >
+                    {t('nav.login')}
+                  </Link>
+                  <Link
+                    to="/auth?mode=register"
+                    onClick={() => setMobileOpen(false)}
+                    className="uni-btn-primary justify-center text-xs"
+                  >
+                    {t('nav.register')}
+                  </Link>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* Mobile Sticky Bottom Quick Bar */}
+      <nav
+        aria-label="Mobile bottom navigation"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-navy-700 dark:bg-navy-900/95 md:hidden"
+      >
+        {mobileBottomLinks.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setMobileOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-bold',
+                  isActive
+                    ? 'text-teal-600 dark:text-teal-400'
+                    : 'text-slate-500 dark:text-slate-400'
+                )
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span className="max-w-full truncate px-1">{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+    </>
+  );
+}
