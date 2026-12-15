@@ -1,4 +1,4 @@
-import { Mail, Phone, ShieldCheck, ShoppingBag } from 'lucide-react';
+import { ShieldCheck, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -56,7 +56,7 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Campus Safety & Direct Admin Contact */}
+          {/* Campus Safety */}
           <div className="space-y-3 md:col-span-4">
             <h3 className="text-sm font-extrabold text-white">Campus Safety & Admin</h3>
             <div className="rounded-xl border border-navy-700 bg-navy-900/70 p-3.5 text-xs text-slate-300">
@@ -66,19 +66,6 @@ export function Footer() {
                   Verified university student community. Always meet in public campus areas and never send advance transfers before inspecting items.
                 </p>
               </div>
-            </div>
-            <div className="space-y-1.5 text-xs text-slate-400">
-              <a
-                href="mailto:sesuba21@gmail.com"
-                className="flex items-center gap-2 hover:text-white"
-              >
-                <Mail className="h-3.5 w-3.5 text-rose-400" />
-                <span>sesuba21@gmail.com</span>
-              </a>
-              <a href="tel:+251903974728" className="flex items-center gap-2 hover:text-white">
-                <Phone className="h-3.5 w-3.5 text-emerald-400" />
-                <span>+251903974728</span>
-              </a>
             </div>
           </div>
         </div>
