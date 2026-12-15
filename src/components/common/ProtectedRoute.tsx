@@ -26,7 +26,7 @@ export function ProtectedRoute({
 
   const isAdminEmail = user.email?.trim().toLowerCase() === 'sesuba21@gmail.com';
   if (requireAdmin && !isAdminEmail && (!profile || !['admin', 'moderator'].includes(profile.role))) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/" replace />;
   }
 
   return children;

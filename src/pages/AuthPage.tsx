@@ -40,13 +40,13 @@ type AuthMode = 'login' | 'register' | 'verify-otp' | 'forgot' | 'reset-otp';
 
 export function AuthPage() {
   const { t, i18n } = useTranslation();
-  const { user, profile, loading: authLoading, refreshProfile } = useAuth();
+  const { user, loading: authLoading, refreshProfile } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
   const initialMode = (searchParams.get('mode') as AuthMode | null) ?? 'login';
-  const nextPath = searchParams.get('next') ?? '/dashboard';
+  const nextPath = searchParams.get('next') ?? '/';
 
   const [mode, setMode] = useState<AuthMode>(
     initialMode === 'register' || initialMode === 'forgot'
@@ -70,16 +70,8 @@ export function AuthPage() {
   // Once signed in, immediately leave AuthPage so Login/Register never linger after sign-in
   useEffect(() => {
     if (authLoading || !user) return;
-    if (
-      profile?.role === 'admin' ||
-      profile?.role === 'moderator' ||
-      user.email?.trim().toLowerCase() === 'sesuba21@gmail.com'
-    ) {
-      navigate('/admin', { replace: true });
-    } else {
-      navigate(nextPath, { replace: true });
-    }
-  }, [authLoading, navigate, nextPath, profile, user]);
+    navigate(nextPath, { replace: true });
+  }, [authLoading, navigate, nextPath, user]);
 
   // Shared state
   const [busy, setBusy] = useState(false);
@@ -208,11 +200,7 @@ export function AuthPage() {
     try {
       await signInWithEmail(email, password);
       await refreshProfile();
-      if (email.trim().toLowerCase() === 'sesuba21@gmail.com') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate(nextPath, { replace: true });
-      }
+      navigate(nextPath, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setPasswordError(true);
@@ -344,11 +332,7 @@ export function AuthPage() {
         }
       }
       await refreshProfile();
-      if (pendingEmail.trim().toLowerCase() === 'sesuba21@gmail.com') {
-        navigate('/admin', { replace: true });
-      } else {
-        navigate(nextPath, { replace: true });
-      }
+      navigate(nextPath, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       setOtpError(true);
