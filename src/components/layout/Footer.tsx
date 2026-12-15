@@ -58,20 +58,18 @@ export function Footer() {
 
           {/* Campus Safety */}
           <div className="space-y-3 md:col-span-4">
-            <h3 className="text-sm font-extrabold text-white">Campus Safety & Admin</h3>
+            <h3 className="text-sm font-extrabold text-white">{t('footer.safetyTitle')}</h3>
             <div className="rounded-xl border border-navy-700 bg-navy-900/70 p-3.5 text-xs text-slate-300">
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
-                <p className="leading-relaxed">
-                  Verified university student community. Always meet in public campus areas and never send advance transfers before inspecting items.
-                </p>
+                <p className="leading-relaxed">{t('footer.safetyDesc')}</p>
               </div>
             </div>
           </div>
         </div>
 
         <div className="border-t border-navy-800 pt-6 text-center text-xs text-slate-500">
-          <p>&copy; {new Date().getFullYear()} Uni Marketplace — All Universities Student Marketplace. All rights reserved.</p>
+          <p>&copy; {new Date().getFullYear()} {t('footer.rights')}</p>
         </div>
       </div>
     </footer>

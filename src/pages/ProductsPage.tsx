@@ -12,6 +12,7 @@ import {
   toggleFavorite,
 } from '@/services/marketplaceService';
 import type { CategoryItem, ProductItem } from '@/types';
+import { translateCondition } from '@/utils/translateText';
 
 export function ProductsPage() {
   const { t, i18n } = useTranslation();
@@ -111,11 +112,11 @@ export function ProductsPage() {
 
         <select value={condition} onChange={(e) => setCondition(e.target.value)} className="uni-input">
           <option value="">{t('market.allConditions')}</option>
-          <option value="Brand New">Brand New</option>
-          <option value="Like New">Like New</option>
-          <option value="Good">Good</option>
-          <option value="Used">Used</option>
-          <option value="Needs Repair">Needs Repair</option>
+          <option value="Brand New">{translateCondition('Brand New', t)}</option>
+          <option value="Like New">{translateCondition('Like New', t)}</option>
+          <option value="Good">{translateCondition('Good', t)}</option>
+          <option value="Used">{translateCondition('Used', t)}</option>
+          <option value="Needs Repair">{translateCondition('Needs Repair', t)}</option>
         </select>
 
         <select
@@ -132,7 +133,7 @@ export function ProductsPage() {
           type="text"
           value={locationFilter}
           onChange={(e) => setLocationFilter(e.target.value)}
-          placeholder="Filter by campus or meetup spot (e.g., Library, Dorm)..."
+          placeholder={t('market.locationFilterPlaceholder')}
           className="uni-input sm:col-span-2 lg:col-span-5"
         />
       </div>
@@ -140,7 +141,7 @@ export function ProductsPage() {
       {!user ? (
         <div className="uni-card p-10 text-center space-y-3">
           <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            Please sign in or register to browse verified student marketplace listings.
+            {t('market.signInToBrowse')}
           </p>
           <div className="flex justify-center gap-2.5">
             <Link to="/auth?mode=login" className="uni-btn-secondary text-xs">

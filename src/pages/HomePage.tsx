@@ -303,7 +303,7 @@ export function HomePage() {
         {!user ? (
           <div className="uni-card p-10 text-center">
             <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-              Sign in or register to view student-uploaded marketplace listings and seller details.
+              {t('market.signInToViewListings')}
             </p>
             <div className="mt-4 flex flex-wrap justify-center gap-2.5">
               <Link to="/auth?mode=login" className="uni-btn-secondary text-xs">

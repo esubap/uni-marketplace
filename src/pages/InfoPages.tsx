@@ -8,23 +8,23 @@ export function HowItWorksPage() {
   const steps = [
     {
       icon: UserCheck,
-      title: '1. Register with Gmail OTP',
-      desc: 'Create your student account, choose your unique username, and confirm with a 6-digit Gmail OTP code.',
+      title: t('info.step1Title'),
+      desc: t('info.step1Desc'),
     },
     {
       icon: CheckCircle2,
-      title: '2. Post or Browse Listings',
-      desc: 'Upload photos of textbooks, electronics, or dorm tools in seconds, or filter across all universities.',
+      title: t('info.step2Title'),
+      desc: t('info.step2Desc'),
     },
     {
       icon: MessageSquare,
-      title: '3. Chat & Send Purchase Offer',
-      desc: 'Message the seller in real time and send a purchase request with your suggested campus meeting spot.',
+      title: t('info.step3Title'),
+      desc: t('info.step3Desc'),
     },
     {
       icon: MapPin,
-      title: '4. Meet Safely on Campus',
-      desc: 'Inspect the item in public campus places like the library or student lounge before paying.',
+      title: t('info.step4Title'),
+      desc: t('info.step4Desc'),
     },
   ];
 
@@ -54,11 +54,11 @@ export function HowItWorksPage() {
 export function SafetyTipsPage() {
   const { t } = useTranslation();
   const tips = [
-    'Always meet in daylight at well-lit public campus places (Library, Student Lounge, Main Gate, Cafeteria).',
-    'Inspect physical items and test phones, laptops, or calculators carefully before paying.',
-    'Never send advance mobile money before seeing the product in person.',
-    'Keep chats and purchase requests inside Uni Marketplace so there is a clear record.',
-    'Use the Report button or contact Admin directly if you spot anything suspicious.',
+    t('info.tip1'),
+    t('info.tip2'),
+    t('info.tip3'),
+    t('info.tip4'),
+    t('info.tip5'),
   ];
 
   return (

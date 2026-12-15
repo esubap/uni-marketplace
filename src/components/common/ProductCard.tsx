@@ -2,6 +2,7 @@ import { Eye, Heart, MapPin, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ProductItem } from '@/types';
+import { translateCondition, useAutoTranslate } from '@/utils/translateText';
 
 interface ProductCardProps {
   product: ProductItem;
@@ -18,6 +19,11 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
       : lang === 'om'
         ? product.category?.name_om
         : product.category?.name_en;
+
+  const translatedTitle = useAutoTranslate(product.title, lang);
+  const translatedDescription = useAutoTranslate(product.description, lang);
+  const translatedLocation = useAutoTranslate(product.location, lang);
+  const conditionLabel = translateCondition(product.condition, t);
 
   const coverUrl = product.image_urls?.[0];
 
@@ -38,7 +44,7 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
           </div>
         )}
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-800 shadow-sm dark:bg-navy-900/90 dark:text-slate-100">
-          {product.condition}
+          {conditionLabel}
         </span>
         {product.status !== 'active' && (
           <span className="absolute bottom-3 left-3 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
@@ -54,7 +60,7 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
               to={`/products/${product.id}`}
               className="line-clamp-1 text-sm font-extrabold text-slate-900 hover:text-teal-600 dark:text-white dark:hover:text-teal-400"
             >
-              {product.title}
+              {translatedTitle}
             </Link>
             {onToggleFavorite && (
               <button
@@ -73,7 +79,7 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
           </p>
 
           <p className="line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
-            {product.description}
+            {translatedDescription}
           </p>
         </div>
 
@@ -81,7 +87,7 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
           <span className="inline-flex items-center gap-1 truncate">
             <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
             <span className="truncate">
-              {product.location || (product.seller?.username ? `@${product.seller.username}` : 'Campus Meetup')}
+              {translatedLocation || (product.seller?.username ? `@${product.seller.username}` : t('market.campusMeetup'))}
             </span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1">

@@ -25,14 +25,18 @@ import {
   toggleFavorite,
 } from '@/services/marketplaceService';
 import type { ProductItem } from '@/types';
+import { translateCondition, useAutoTranslate } from '@/utils/translateText';
 
 export function ProductDetailsPage() {
   const { id = '' } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState<ProductItem | null>(null);
+  const translatedTitle = useAutoTranslate(product?.title, i18n.language);
+  const translatedDesc = useAutoTranslate(product?.description, i18n.language);
+  const translatedLocation = useAutoTranslate(product?.location, i18n.language);
   const [selectedImg, setSelectedImg] = useState(0);
   const [isFav, setIsFav] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -83,7 +87,7 @@ export function ProductDetailsPage() {
         <PageBackHeader title={t('nav.browse')} backTo="/" />
         <div className="uni-card space-y-4 p-8">
           <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            Sign in to view listing details and seller information.
+            {t('market.signInToViewDetails')}
           </p>
           <Link to="/auth?mode=login" className="uni-btn-primary text-xs">
             {t('nav.login')}
@@ -161,7 +165,7 @@ export function ProductDetailsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <PageBackHeader title={product.title} backTo="/products" />
+      <PageBackHeader title={translatedTitle || product.title} backTo="/products" />
 
       {feedback && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
@@ -208,7 +212,7 @@ export function ProductDetailsPage() {
               {t('market.descLabel')}
             </h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-              {product.description}
+              {translatedDesc || product.description}
             </p>
           </div>
         </div>
@@ -221,7 +225,7 @@ export function ProductDetailsPage() {
                 {Number(product.price).toLocaleString()} {t('market.currency')}
               </p>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold dark:bg-navy-800">
-                {product.condition}
+                {translateCondition(product.condition, t)}
               </span>
             </div>
 
@@ -234,7 +238,7 @@ export function ProductDetailsPage() {
               )}
               <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-teal-600" />
-                <span>{product.location || 'Campus Meetup'}</span>
+                <span>{translatedLocation || product.location || t('market.campusMeetup')}</span>
               </p>
               <p className="flex items-center gap-2">
                 <Eye className="h-4 w-4 text-slate-400" />

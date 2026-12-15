@@ -157,7 +157,39 @@
     "decline": "Decline",
     "complete": "Mark Completed",
     "cancel": "Cancel",
-    "empty": "No items found."
+    "empty": "No items found.",
+    "locationFilterPlaceholder": "Filter by campus or meetup spot (e.g., Library, Dorm)...",
+    "signInToBrowse": "Please sign in or register to browse verified student marketplace listings.",
+    "signInToViewListings": "Sign in or register to view student-uploaded marketplace listings and seller details.",
+    "signInToViewDetails": "Sign in to view listing details and seller information.",
+    "campusMeetup": "Campus Meetup",
+    "conditions": {
+      "brandNew": "Brand New",
+      "likeNew": "Like New",
+      "good": "Good",
+      "used": "Used",
+      "needsRepair": "Needs Repair"
+    }
+  },
+  "footer": {
+    "safetyTitle": "Campus Safety & Admin",
+    "safetyDesc": "Verified university student community. Always meet in public campus areas and never send advance transfers before inspecting items.",
+    "rights": "Uni Marketplace — All Universities Student Marketplace. All rights reserved."
+  },
+  "info": {
+    "step1Title": "1. Register with Gmail OTP",
+    "step1Desc": "Create your student account, choose your unique username, and confirm with a 6-digit Gmail OTP code.",
+    "step2Title": "2. Post or Browse Listings",
+    "step2Desc": "Upload photos of textbooks, electronics, or dorm tools in seconds, or filter across all universities.",
+    "step3Title": "3. Chat & Send Purchase Offer",
+    "step3Desc": "Message the seller in real time and send a purchase request with your suggested campus meeting spot.",
+    "step4Title": "4. Meet Safely on Campus",
+    "step4Desc": "Inspect the item in public campus places like the library or student lounge before paying.",
+    "tip1": "Always meet in daylight at well-lit public campus places (Library, Student Lounge, Main Gate, Cafeteria).",
+    "tip2": "Inspect physical items and test phones, laptops, or calculators carefully before paying.",
+    "tip3": "Never send advance mobile money before seeing the product in person.",
+    "tip4": "Keep chats and purchase requests inside Uni Marketplace so there is a clear record.",
+    "tip5": "Use the Report button or contact Admin directly if you spot anything suspicious."
   },
   "admin": {
     "title": "Administrator Control Center",

@@ -157,7 +157,39 @@
     "decline": "Dhiisi",
     "complete": "Xumurameera",
     "cancel": "Haqi",
-    "empty": "Meeshaan hin argamne."
+    "empty": "Meeshaan hin argamne.",
+    "locationFilterPlaceholder": "Bakka kaampaasii ykn walgahii (fkn Library, Dorm) barbaadi...",
+    "signInToBrowse": "Meeshaalee barattootaa mirkanaa'an ilaaluuf maaloo seeni ykn galmaa'i.",
+    "signInToViewListings": "Meeshaalee barattootaan maxxanfamanii fi odeeffannoo gurguraa ilaaluuf seeni ykn galmaa'i.",
+    "signInToViewDetails": "Ibsa meeshaa fi odeeffannoo gurguraa ilaaluuf maaloo seeni.",
+    "campusMeetup": "Bakka Walgahii Kaampaasii",
+    "conditions": {
+      "brandNew": "Haaraa",
+      "likeNew": "Akka Haaraa",
+      "good": "Gaarii",
+      "used": "Kan Itti Fayyadamame",
+      "needsRepair": "Suphaa Barbaada"
+    }
+  },
+  "footer": {
+    "safetyTitle": "Nageenya Kaampaasii fi Bulchaa",
+    "safetyDesc": "Hawaasa barattoota yuunivarsiitii mirkanaa'an. Yeroo hunda bakka ifaa kaampaasii keessatti wal argaa; meeshaa qaamaan osoo hin ilaalin kaffaltii duraa hin erginaa.",
+    "rights": "Uni Marketplace — Gabaa Barattoota Yuunivarsiitii Hunda. Mirgi hundi seeraan kan eegamedha."
+  },
+  "info": {
+    "step1Title": "1. OTP Gmailtiin Galmaa'i",
+    "step1Desc": "Akkaawuntii barataa kee uumadhu, maqaa fayyadamaa (Username) addaa filadhu, koodii OTP dijiitii 6tiin mirkaneessi.",
+    "step2Title": "2. Meeshaa Maxxansi ykn Barbaadi",
+    "step2Desc": "Suuraa kitaabotaa, elektirooniksii ykn meeshaalee kutaa ciisichaa sakandii keessatti maxxansi ykn gosaan barbaadi.",
+    "step3Title": "3. Haasa'i fi Gaaffii Bittaa Ergi",
+    "step3Desc": "Kallattiin gurguraa waliin haasa'iitii bakka walgahii kaampaasii eeriitiin gaaffii bittaa ergi.",
+    "step4Title": "4. Nageenyaan Kaampaasiitti Wal Argaa",
+    "step4Desc": "Osoo hin kaffalin bakka ifaa akka mana kitaabaa ykn laawunjii barattootaatti meeshaa sirriitti ilaali.",
+    "tip1": "Yeroo hunda guyyaa keessatti bakka ifaa kaampaasii (Mana Kitaabaa, Laawunjii, Karra Guddaa, Kaaffee) keessatti wal argaa.",
+    "tip2": "Osoo hin kaffalin bilbila, laaptooppii fi kaalkuleetarii sirriitti sakatta'aa.",
+    "tip3": "Meeshaa qaamaan osoo hin argin maallaqa moobaayilaan duraan hin erginaa.",
+    "tip4": "Ragaan qulqulluun akka jiraatuuf haasawaa fi gaaffii bittaa Uni Marketplace keessatti geggeessaa.",
+    "tip5": "Waan shakkisiisaa yoo argitan qabduu Gabaasaa fayyadamaa ykn bulchaa kallattiin quunnamaa."
   },
   "admin": {
     "title": "Wiirtuu To'annoo Bulchaa",

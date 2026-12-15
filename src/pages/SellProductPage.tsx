@@ -12,6 +12,7 @@ import {
   uploadProductImages,
 } from '@/services/marketplaceService';
 import type { CategoryItem, ProductCondition } from '@/types';
+import { translateCondition } from '@/utils/translateText';
 
 const CONDITIONS: ProductCondition[] = ['Brand New', 'Like New', 'Good', 'Used', 'Needs Repair'];
 
@@ -160,7 +161,7 @@ export function SellProductPage() {
             >
               {CONDITIONS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {translateCondition(c, t)}
                 </option>
               ))}
             </select>
