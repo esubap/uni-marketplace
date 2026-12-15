@@ -86,7 +86,7 @@ export function Navbar() {
 
   const mobileBottomLinks = [
     { to: '/', label: t('nav.home'), icon: Home, end: true },
-    { to: '/products', label: t('nav.browse'), icon: ShoppingBag },
+    { to: '/products', label: i18n.language === 'en' ? 'Browse' : t('nav.browse'), icon: ShoppingBag },
     { to: '/sell', label: t('nav.sell'), icon: PlusCircle },
     { to: '/messages', label: t('nav.messages'), icon: MessageSquare },
     { to: user ? '/dashboard' : '/auth?mode=login', label: user ? t('nav.dashboard') : t('nav.login'), icon: user ? LayoutDashboard : User },
@@ -95,14 +95,14 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white dark:border-navy-700/80 dark:bg-navy-900 md:bg-white/95 md:backdrop-blur-md md:dark:bg-navy-900/95">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
           {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-2.5 shrink-0" onClick={() => setMobileOpen(false)}>
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-blue-600 text-white shadow-sm">
-              <ShoppingBag className="h-5 w-5" />
+          <Link to="/" className="flex items-center gap-2 shrink-0 sm:gap-2.5" onClick={() => setMobileOpen(false)}>
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-blue-600 text-white shadow-sm sm:h-9 sm:w-9">
+              <ShoppingBag className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
             <div className="leading-tight">
-              <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base">
+              <p className="text-xs font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-base">
                 Uni <span className="text-teal-600 dark:text-teal-400">Marketplace</span>
               </p>
               <p className="hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 sm:block">
@@ -241,28 +241,70 @@ export function Navbar() {
             )}
           </div>
 
-          {/* Mobile Top Controls */}
-          <div className="flex items-center gap-2 md:hidden">
+          {/* Mobile Top Controls (Language dropdown directly before Sign In!) */}
+          <div className="flex items-center gap-1.5 md:hidden">
+            <div ref={mobileLangRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setMobileLangOpen((p) => !p)}
+                aria-expanded={mobileLangOpen}
+                aria-label={t('language.label')}
+                className="inline-flex h-8 items-center gap-1 rounded-xl border border-slate-200 bg-slate-100 px-2.5 text-[11px] font-extrabold text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
+              >
+                <span>{activeLang.label}</span>
+                <ChevronDown
+                  className={cn('h-3 w-3 transition-transform', mobileLangOpen && 'rotate-180')}
+                />
+              </button>
+              {mobileLangOpen && (
+                <div className="absolute right-0 z-50 mt-2 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-navy-700 dark:bg-navy-900">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => changeLang(l.code)}
+                      className={cn(
+                        'flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-bold transition-colors',
+                        i18n.language === l.code
+                          ? 'bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300'
+                          : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800'
+                      )}
+                    >
+                      <span>{l.label}</span>
+                      <span className="text-[11px] font-medium opacity-75">{l.fullName}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {!user && (
-              <Link to="/auth?mode=login" className="uni-btn-primary px-3 py-1.5 text-xs">
+              <Link
+                to="/auth?mode=login"
+                onClick={() => setMobileLangOpen(false)}
+                className="uni-btn-primary h-8 px-2.5 py-1 text-[11px] whitespace-nowrap"
+              >
                 {t('nav.login')}
               </Link>
             )}
             <NotificationsBell />
             <button
               type="button"
-              onClick={() => setMobileOpen((p) => !p)}
+              onClick={() => {
+                setMobileLangOpen(false);
+                setMobileOpen((p) => !p);
+              }}
               aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.menu')}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
             >
-              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Drawer */}
         {mobileOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 py-4 animate-fade-up dark:border-navy-700 dark:bg-navy-900 md:hidden">
+          <div className="max-h-[78vh] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 animate-fade-up dark:border-navy-700 dark:bg-navy-900 md:hidden">
             <div className="grid grid-cols-2 gap-2">
               {[
                 { to: '/', label: t('nav.home'), icon: Home },
@@ -273,6 +315,8 @@ export function Navbar() {
                 { to: '/favorites', label: t('nav.favorites'), icon: Heart },
                 { to: '/profile', label: t('nav.profile'), icon: User },
                 { to: '/settings', label: t('nav.settings'), icon: Settings },
+                { to: '/how-it-works', label: t('nav.howItWorks'), icon: Globe },
+                { to: '/safety-tips', label: t('nav.safetyTips'), icon: ShieldCheck },
               ].map((item) => {
                 const Icon = item.icon;
                 return (
@@ -282,8 +326,8 @@ export function Navbar() {
                     onClick={() => setMobileOpen(false)}
                     className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 dark:bg-navy-850 dark:text-slate-200"
                   >
-                    <Icon className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                    <span>{item.label}</span>
+                    <Icon className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -299,77 +343,32 @@ export function Navbar() {
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-slate-200 pt-3 dark:border-navy-700">
-              <div ref={mobileLangRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setMobileLangOpen((p) => !p)}
-                  aria-expanded={mobileLangOpen}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100"
-                >
-                  <span>{activeLang.label}</span>
-                  <ChevronDown
-                    className={cn('h-3.5 w-3.5 transition-transform', mobileLangOpen && 'rotate-180')}
-                  />
-                </button>
-                {mobileLangOpen && (
-                  <div className="absolute left-0 z-50 mt-2 w-40 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-navy-700 dark:bg-navy-900">
-                    {LANGUAGES.map((l) => (
-                      <button
-                        key={l.code}
-                        type="button"
-                        onClick={() => changeLang(l.code)}
-                        className={cn(
-                          'flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-bold transition-colors',
-                          i18n.language === l.code
-                            ? 'bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300'
-                            : 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800'
-                        )}
-                      >
-                        <span>{l.label}</span>
-                        <span className="text-[11px] font-medium opacity-75">{l.fullName}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-navy-700">
               <button
                 type="button"
                 onClick={toggleTheme}
-                className="uni-btn-secondary px-3 py-1.5 text-xs"
+                className="uni-btn-secondary flex-1 justify-center px-3 py-2 text-xs"
               >
                 {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
                 <span>{theme === 'dark' ? t('theme.light') : t('theme.dark')}</span>
               </button>
-            </div>
-
-            <div className="mt-3">
               {user ? (
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="uni-btn-secondary w-full justify-center text-xs"
+                  className="uni-btn-secondary flex-1 justify-center px-3 py-2 text-xs"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{t('nav.logout')}</span>
                 </button>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Link
-                    to="/auth?mode=login"
-                    onClick={() => setMobileOpen(false)}
-                    className="uni-btn-secondary justify-center text-xs"
-                  >
-                    {t('nav.login')}
-                  </Link>
-                  <Link
-                    to="/auth?mode=register"
-                    onClick={() => setMobileOpen(false)}
-                    className="uni-btn-primary justify-center text-xs"
-                  >
-                    {t('nav.register')}
-                  </Link>
-                </div>
+                <Link
+                  to="/auth?mode=register"
+                  onClick={() => setMobileOpen(false)}
+                  className="uni-btn-primary flex-1 justify-center px-3 py-2 text-xs"
+                >
+                  {t('nav.register')}
+                </Link>
               )}
             </div>
           </div>

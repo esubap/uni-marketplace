@@ -325,15 +325,15 @@ export function AdminPage() {
         </div>
       )}
 
-      {/* Navigation Tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Navigation Tabs (single scrollable strip on mobile, wrapped on desktop) */}
+      <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">
         {tabs.map((item) => (
           <button
             key={item.key}
             type="button"
             onClick={() => setTab(item.key)}
             className={cn(
-              'rounded-xl px-4 py-2 text-xs font-extrabold transition-all',
+              'shrink-0 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-extrabold transition-colors',
               tab === item.key
                 ? 'bg-gradient-to-r from-teal-600 to-blue-600 text-white shadow-sm'
                 : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-850 dark:text-slate-200'
