@@ -16,58 +16,24 @@ import {
   Sparkles,
   User,
 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AdminSocialLinks } from '@/components/common/AdminSocialLinks';
-import { ProductCard } from '@/components/common/ProductCard';
 import { useAuth } from '@/contexts/AuthContext';
-import {
-  fetchActiveAnnouncements,
-  fetchFavoriteProductIds,
-  fetchProducts,
-  toggleFavorite,
-} from '@/services/marketplaceService';
-import type { AnnouncementItem, ProductItem } from '@/types';
+import { fetchActiveAnnouncements } from '@/services/marketplaceService';
+import type { AnnouncementItem } from '@/types';
 
 export function HomePage() {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
-  const navigate = useNavigate();
 
-  const [products, setProducts] = useState<ProductItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
-  const [favIds, setFavIds] = useState<string[]>([]);
 
   const isStaff = Boolean(profile && ['admin', 'moderator'].includes(profile.role));
 
   useEffect(() => {
     void fetchActiveAnnouncements().then(setAnnouncements);
   }, []);
-
-  useEffect(() => {
-    if (!user) {
-      setProducts([]);
-      setFavIds([]);
-      return;
-    }
-    void Promise.all([
-      fetchProducts({ limit: 8 }),
-      fetchFavoriteProductIds(user.id),
-    ]).then(([prods, favs]) => {
-      setProducts(prods);
-      setFavIds(favs);
-    });
-  }, [user]);
-
-  const handleToggleFav = async (productId: string) => {
-    if (!user) {
-      navigate('/auth?mode=login');
-      return;
-    }
-    const saved = favIds.includes(productId);
-    setFavIds((prev) => (saved ? prev.filter((id) => id !== productId) : [...prev, productId]));
-    await toggleFavorite(user.id, productId, saved);
-  };
 
   const quickMenu = [
     { to: '/products', label: t('nav.browse'), icon: ShoppingBag, color: 'from-teal-600 to-cyan-600' },
@@ -229,44 +195,6 @@ export function HomePage() {
           })}
         </div>
       </section>
-
-      {/* Latest Products (shown once signed in — keeps signed-out Home focused on a single Login/Register box) */}
-      {user && (
-        <section className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              {t('home.latestTitle')}
-            </h2>
-            <Link to="/products" className="uni-btn-secondary px-3.5 py-2 text-xs">
-              <span>{t('home.viewAll')}</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          {products.length === 0 ? (
-            <div className="uni-card p-10 text-center">
-              <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-                {t('home.noListings')}
-              </p>
-              <Link to="/sell" className="uni-btn-primary mt-4 text-xs">
-                <PlusCircle className="h-4 w-4" />
-                <span>{t('nav.sell')}</span>
-              </Link>
-            </div>
-          ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  isFavorite={favIds.includes(product.id)}
-                  onToggleFavorite={(pid) => void handleToggleFav(pid)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      )}
 
       {/* Contact Admin Directly Before Login (Social Media Buttons) */}
       <section className="uni-card space-y-4 p-6">
