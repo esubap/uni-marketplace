@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { AdminSocialLinks } from '@/components/common/AdminSocialLinks';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchActiveAnnouncements } from '@/services/marketplaceService';
 import type { AnnouncementItem } from '@/types';
@@ -194,19 +193,6 @@ export function HomePage() {
             );
           })}
         </div>
-      </section>
-
-      {/* Contact Admin Directly Before Login (Social Media Buttons) */}
-      <section className="uni-card space-y-4 p-6">
-        <div>
-          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            {t('home.contactAdminTitle')}
-          </h2>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-            {t('home.contactAdminSub')}
-          </p>
-        </div>
-        <AdminSocialLinks />
       </section>
     </div>
   );

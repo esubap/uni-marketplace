@@ -1,6 +1,7 @@
 import { ShieldCheck, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminSocialLinks } from '@/components/common/AdminSocialLinks';
 
 export function Footer() {
   const { t } = useTranslation();
@@ -65,6 +66,17 @@ export function Footer() {
                 <p className="leading-relaxed">{t('footer.safetyDesc')}</p>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Contact Admin (below Campus Safety & Admin, above Copyright) */}
+        <div className="rounded-2xl border border-navy-800 bg-navy-900/70 p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h3 className="text-sm font-extrabold text-white">{t('home.contactAdminTitle')}</h3>
+              <p className="mt-0.5 text-xs text-slate-400">{t('home.contactAdminSub')}</p>
+            </div>
+            <AdminSocialLinks />
           </div>
         </div>
 
