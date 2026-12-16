@@ -396,15 +396,15 @@ export function Navbar() {
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex flex-col items-center justify-center gap-1 py-2 text-[10px] font-bold',
+                  'flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-bold',
                   isActive
                     ? 'text-teal-600 dark:text-teal-400'
                     : 'text-slate-500 dark:text-slate-400'
                 )
               }
             >
-              <Icon className="h-4 w-4" />
-              <span className="max-w-full truncate px-1">{item.label}</span>
+              <Icon className="h-5 w-5" />
+              <span className="max-w-full truncate px-0.5">{item.label}</span>
             </NavLink>
           );
         })}

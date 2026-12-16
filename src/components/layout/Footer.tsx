@@ -6,7 +6,7 @@ export function Footer() {
 
   return (
     <footer className="border-t border-slate-200 bg-navy-950 text-slate-300 dark:border-navy-800">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pt-8 pb-24 sm:px-6 md:py-8 lg:px-8">
         {/* Contact Admin (above Copyright) */}
         <div className="rounded-2xl border border-navy-800 bg-navy-900/70 p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
