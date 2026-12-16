@@ -43,4 +43,29 @@
   .uni-btn-secondary {
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100 dark:hover:bg-navy-700;
   }
+
+  /* Consistent date input appearance on mobile and desktop with custom calendar icon */
+  .uni-date-input {
+    position: relative;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .uni-date-input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .uni-date-empty::-webkit-datetime-edit,
+  .uni-date-empty::-webkit-datetime-edit-fields-wrapper,
+  .uni-date-empty::-webkit-datetime-edit-text,
+  .uni-date-empty::-webkit-datetime-edit-month-field,
+  .uni-date-empty::-webkit-datetime-edit-day-field,
+  .uni-date-empty::-webkit-datetime-edit-year-field {
+    color: transparent;
+  }
 }

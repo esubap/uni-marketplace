@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  AlertCircle,
   AtSign,
+  Calendar,
   CheckCircle2,
   Eye,
   Flag,
@@ -10,6 +12,7 @@ import {
   MessageSquare,
   Send,
   ShoppingBag,
+  Tag,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -21,6 +24,7 @@ import {
   fetchProductById,
   getOrCreateConversation,
   incrementProductViews,
+  sendMessage,
   submitReport,
   toggleFavorite,
 } from '@/services/marketplaceService';
@@ -41,12 +45,11 @@ export function ProductDetailsPage() {
   const [isFav, setIsFav] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [offeredPrice, setOfferedPrice] = useState('');
-  const [meetingSpot, setMeetingSpot] = useState('');
   const [preferredDate, setPreferredDate] = useState('');
   const [note, setNote] = useState('');
   const [busyRequest, setBusyRequest] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [showReport, setShowReport] = useState(false);
 
@@ -63,8 +66,6 @@ export function ProductDetailsPage() {
         if (!active) return;
         setProduct(item);
         if (item) {
-          setOfferedPrice(String(item.price));
-          setMeetingSpot(item.location);
           void incrementProductViews(item.id);
         }
       })
@@ -132,18 +133,29 @@ export function ProductDetailsPage() {
     }
     setBusyRequest(true);
     setFeedback(null);
+    setErrorMsg(null);
     try {
       await createPurchaseRequest({
         productId: product.id,
         buyerId: user.id,
         sellerId: product.user_id,
-        offeredPrice: Number(offeredPrice) || product.price,
-        meetingLocation: meetingSpot,
+        offeredPrice: Number(product.price),
+        meetingLocation: product.location || 'Campus Meetup',
         preferredDate: preferredDate || undefined,
-        message: note,
+        message: note.trim() || undefined,
       });
-      setFeedback('Purchase request sent to the seller!');
+
+      const baseMsg = `Hi! I am interested in your "${product.title}" (${Number(product.price).toLocaleString()} ETB) and would like to buy it if it is still available.`;
+      const datePart = preferredDate ? ` Preferred meetup date: ${preferredDate}.` : '';
+      const extraNote = note.trim() ? ` Note: ${note.trim()}` : '';
+      const convId = await getOrCreateConversation(product.id, product.user_id);
+      await sendMessage(convId, user.id, `${baseMsg}${datePart}${extraNote}`);
+
+      setFeedback('Purchase request and inquiry message sent to the seller!');
+      setPreferredDate('');
       setNote('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
       setBusyRequest(false);
     }
@@ -169,8 +181,14 @@ export function ProductDetailsPage() {
 
       {feedback && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4" />
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{feedback}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -230,12 +248,22 @@ export function ProductDetailsPage() {
             </div>
 
             <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
-              {product.seller?.username && (
-                <p className="flex items-center gap-2 font-bold text-teal-600 dark:text-teal-400">
-                  <AtSign className="h-4 w-4" />
-                  <span>@{product.seller.username}</span>
-                </p>
-              )}
+              {product.seller?.username &&
+                (isOwner ? (
+                  <p className="flex items-center gap-2 font-bold text-sky-600 dark:text-sky-400">
+                    <AtSign className="h-4 w-4" />
+                    <span>@{product.seller.username}</span>
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleChat()}
+                    className="flex items-center gap-2 font-bold text-sky-600 transition-colors hover:text-sky-500 hover:underline dark:text-sky-400 dark:hover:text-sky-300"
+                  >
+                    <AtSign className="h-4 w-4" />
+                    <span>@{product.seller.username}</span>
+                  </button>
+                ))}
               <p className="flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-teal-600" />
                 <span>{translatedLocation || product.location || t('market.campusMeetup')}</span>
@@ -254,7 +282,18 @@ export function ProductDetailsPage() {
                   {product.seller.full_name}
                 </p>
                 <p className="text-slate-500">
-                  @{product.seller.username} · {product.seller.department}
+                  {!isOwner ? (
+                    <button
+                      type="button"
+                      onClick={() => void handleChat()}
+                      className="font-bold text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      @{product.seller.username}
+                    </button>
+                  ) : (
+                    <span>@{product.seller.username}</span>
+                  )}{' '}
+                  · {product.seller.department}
                 </p>
               </div>
             )}
@@ -292,28 +331,57 @@ export function ProductDetailsPage() {
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
                 {t('market.sendRequest')}
               </h3>
-              <input
-                type="number"
-                required
-                value={offeredPrice}
-                onChange={(e) => setOfferedPrice(e.target.value)}
-                placeholder={t('market.offerPrice')}
-                className="uni-input"
-              />
-              <input
-                type="text"
-                required
-                value={meetingSpot}
-                onChange={(e) => setMeetingSpot(e.target.value)}
-                placeholder={t('market.meetingPlace')}
-                className="uni-input"
-              />
-              <input
-                type="date"
-                value={preferredDate}
-                onChange={(e) => setPreferredDate(e.target.value)}
-                className="uni-input"
-              />
+
+              {/* Seller item price & meetup spot are read-only so buyers cannot alter listing info */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="uni-surface rounded-xl px-3.5 py-2.5">
+                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <Tag className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                    <span>{t('market.priceLabel')}</span>
+                  </p>
+                  <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                    {Number(product.price).toLocaleString()} {t('market.currency')}
+                  </p>
+                </div>
+
+                <div className="uni-surface rounded-xl px-3.5 py-2.5">
+                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <MapPin className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                    <span>{t('market.location')}</span>
+                  </p>
+                  <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                    {translatedLocation || product.location || t('market.campusMeetup')}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {t('market.preferredDate')}
+                </label>
+                <div className="relative">
+                  <input
+                    type="date"
+                    value={preferredDate}
+                    onChange={(e) => setPreferredDate(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                      } catch {
+                        // Native mobile browser handles tap directly
+                      }
+                    }}
+                    className={`uni-input uni-date-input pr-10 ${!preferredDate ? 'uni-date-empty' : ''}`}
+                  />
+                  {!preferredDate && (
+                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                      dd/mm/yyyy
+                    </span>
+                  )}
+                  <Calendar className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                </div>
+              </div>
+
               <textarea
                 rows={2}
                 value={note}

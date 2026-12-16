@@ -1,4 +1,4 @@
-import { Eye, Heart, MapPin, Tag } from 'lucide-react';
+import { ArrowRight, Eye, Heart, MapPin, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ProductItem } from '@/types';
@@ -28,14 +28,14 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
   const coverUrl = product.image_urls?.[0];
 
   return (
-    <div className="uni-card group flex flex-col overflow-hidden hover:-translate-y-0.5">
-      <Link to={`/products/${product.id}`} className="relative block aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-navy-800">
+    <div className="uni-card flex flex-col overflow-hidden">
+      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-navy-800">
         {coverUrl ? (
           <img
             src={coverUrl}
             alt={product.title}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400">
@@ -51,17 +51,14 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
             {product.status}
           </span>
         )}
-      </Link>
+      </div>
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="space-y-1.5">
           <div className="flex items-start justify-between gap-2">
-            <Link
-              to={`/products/${product.id}`}
-              className="line-clamp-1 text-sm font-extrabold text-slate-900 hover:text-teal-600 dark:text-white dark:hover:text-teal-400"
-            >
+            <h3 className="line-clamp-1 text-sm font-extrabold text-slate-900 dark:text-white">
               {translatedTitle}
-            </Link>
+            </h3>
             {onToggleFavorite && (
               <button
                 type="button"
@@ -83,23 +80,35 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
           </p>
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1 truncate">
-            <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
-            <span className="truncate">
-              {translatedLocation || (product.seller?.username ? `@${product.seller.username}` : t('market.campusMeetup'))}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1 truncate">
+              <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
+              <span className="truncate">
+                {translatedLocation ||
+                  (product.seller?.username ? `@${product.seller.username}` : t('market.campusMeetup'))}
+              </span>
             </span>
-          </span>
-          <span className="inline-flex shrink-0 items-center gap-1">
-            <Eye className="h-3 w-3" />
-            <span>{product.views_count}</span>
-          </span>
+            <span className="inline-flex shrink-0 items-center gap-1">
+              <Eye className="h-3 w-3" />
+              <span>{product.views_count}</span>
+            </span>
+          </div>
+
+          {catName && (
+            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              {catName}
+            </p>
+          )}
+
+          <Link
+            to={`/products/${product.id}`}
+            className="uni-btn-primary w-full justify-center py-2 text-xs"
+          >
+            <span>{t('market.viewDetails')}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
-        {catName && (
-          <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            {catName}
-          </p>
-        )}
       </div>
     </div>
   );
