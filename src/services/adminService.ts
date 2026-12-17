@@ -12,6 +12,7 @@ import type {
   UserProfile,
   UserRole,
 } from '@/types';
+import { normalizeCategory } from '@/utils/category';
 
 function requireClient() {
   if (!supabase) {
@@ -169,7 +170,7 @@ export async function adminFetchAllCategories(): Promise<CategoryItem[]> {
     .from('categories')
     .select('*')
     .order('id', { ascending: true });
-  return (data ?? []) as CategoryItem[];
+  return ((data ?? []) as CategoryItem[]).map(normalizeCategory);
 }
 
 export async function adminCreateCategory(payload: {

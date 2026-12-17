@@ -2,6 +2,7 @@ import { ArrowRight, Eye, Heart, MapPin, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ProductItem } from '@/types';
+import { getLocalizedCategoryName } from '@/utils/category';
 import { translateCondition, useAutoTranslate } from '@/utils/translateText';
 
 interface ProductCardProps {
@@ -13,12 +14,7 @@ interface ProductCardProps {
 export function ProductCard({ product, isFavorite = false, onToggleFavorite }: ProductCardProps) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const catName =
-    lang === 'am'
-      ? product.category?.name_am
-      : lang === 'om'
-        ? product.category?.name_om
-        : product.category?.name_en;
+  const catName = getLocalizedCategoryName(product.category, lang);
 
   const translatedTitle = useAutoTranslate(product.title, lang);
   const translatedDescription = useAutoTranslate(product.description, lang);

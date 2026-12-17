@@ -256,12 +256,23 @@ INSERT INTO public.categories (name_en, name_am, name_om, slug, icon) VALUES
   ('Dorm & Living Essentials', U&'\12E8\1218\129D\1273 \12AD\134D\120D \12A5\1243\12CE\127D', 'Meeshaalee Kutaa Ciisichaa', 'dorm-gear', 'home'),
   ('Stationery & Study Tools', U&'\12E8\133D\1215\1348\1275 \1218\1233\122A\12EB\12CE\127D', 'Meeshaalee Barreessaa', 'stationery', 'pen'),
   ('Campus Fashion & Sportswear', U&'\12E8\130D\1262 \12A0\120D\1263\1233\1275 \12A5\1293 \132B\121B\12CE\127D', 'Uffata fi Kophee Kaampaasii', 'fashion', 'shirt'),
-  ('Laboratory & Department Gear', U&'\12E8\120B\1265\122B\1276\122A \12A5\1243\12CE\127D', 'Meeshaalee Laabiraatoorii', 'lab-gear', 'wrench')
+  ('Other', U&'\120C\120E\127D', 'Kan Biraa', 'other', 'tag')
 ON CONFLICT (slug) DO UPDATE SET
   name_en = EXCLUDED.name_en,
   name_am = EXCLUDED.name_am,
   name_om = EXCLUDED.name_om,
   icon = EXCLUDED.icon;
+
+-- Upgrade legacy lab-gear row in existing databases to Other
+UPDATE public.categories
+SET
+  name_en = 'Other',
+  name_am = U&'\120C\120E\127D',
+  name_om = 'Kan Biraa',
+  slug = 'other',
+  icon = 'tag'
+WHERE slug = 'lab-gear'
+  AND NOT EXISTS (SELECT 1 FROM public.categories WHERE slug = 'other');
 
 -- 5. Products Table
 CREATE TABLE IF NOT EXISTS public.products (

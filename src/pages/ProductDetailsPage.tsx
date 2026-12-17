@@ -116,6 +116,10 @@ export function ProductDetailsPage() {
 
   const isOwner = user?.id === product.user_id;
 
+  // Local calendar date (YYYY-MM-DD) so past meetup dates cannot be chosen
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
   const handleChat = async () => {
     if (!user) {
       navigate('/auth?mode=login');
@@ -134,6 +138,11 @@ export function ProductDetailsPage() {
     setBusyRequest(true);
     setFeedback(null);
     setErrorMsg(null);
+    if (preferredDate && preferredDate < todayIso) {
+      setErrorMsg('Please select today or a future meetup date.');
+      setBusyRequest(false);
+      return;
+    }
     try {
       await createPurchaseRequest({
         productId: product.id,
@@ -362,8 +371,18 @@ export function ProductDetailsPage() {
                 <div className="relative">
                   <input
                     type="date"
+                    min={todayIso}
                     value={preferredDate}
-                    onChange={(e) => setPreferredDate(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val && val < todayIso) {
+                        setErrorMsg('Past dates cannot be selected. Please pick today or a future date.');
+                        setPreferredDate('');
+                        return;
+                      }
+                      setErrorMsg(null);
+                      setPreferredDate(val);
+                    }}
                     onClick={(e) => {
                       try {
                         (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();

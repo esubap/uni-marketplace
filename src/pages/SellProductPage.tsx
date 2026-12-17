@@ -12,9 +12,10 @@ import {
   uploadProductImages,
 } from '@/services/marketplaceService';
 import type { CategoryItem, ProductCondition } from '@/types';
+import { getLocalizedCategoryName } from '@/utils/category';
 import { translateCondition } from '@/utils/translateText';
 
-const CONDITIONS: ProductCondition[] = ['Brand New', 'Like New', 'Good', 'Used', 'Needs Repair'];
+const CONDITIONS: ProductCondition[] = ['Brand New', 'Like New', 'Used', 'Needs Repair'];
 
 export function SellProductPage() {
   const { id } = useParams();
@@ -27,7 +28,7 @@ export function SellProductPage() {
   const [title, setTitle] = useState('');
   const [categoryId, setCategoryId] = useState(1);
   const [price, setPrice] = useState('');
-  const [condition, setCondition] = useState<ProductCondition>('Good');
+  const [condition, setCondition] = useState<ProductCondition>('Brand New');
   const [location, setLocation] = useState('');
   const [description, setDescription] = useState('');
   const [existingUrls, setExistingUrls] = useState<string[]>([]);
@@ -49,7 +50,7 @@ export function SellProductPage() {
       setTitle(item.title);
       setCategoryId(item.category_id);
       setPrice(String(item.price));
-      setCondition(item.condition);
+      setCondition(CONDITIONS.includes(item.condition) ? item.condition : 'Used');
       setLocation(item.location);
       setDescription(item.description);
       setExistingUrls(item.image_urls ?? []);
@@ -132,7 +133,7 @@ export function SellProductPage() {
             >
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
-                  {i18n.language === 'am' ? cat.name_am : i18n.language === 'om' ? cat.name_om : cat.name_en}
+                  {getLocalizedCategoryName(cat, i18n.language)}
                 </option>
               ))}
             </select>

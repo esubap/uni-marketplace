@@ -1,6 +1,5 @@
 import { CheckCircle2, MapPin, MessageSquare, ShieldCheck, UserCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AdminSocialLinks } from '@/components/common/AdminSocialLinks';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 
 export function HowItWorksPage() {
@@ -43,10 +42,6 @@ export function HowItWorksPage() {
           );
         })}
       </div>
-      <div className="uni-card space-y-3 p-5">
-        <h2 className="text-sm font-extrabold">{t('home.contactAdminTitle')}</h2>
-        <AdminSocialLinks />
-      </div>
     </div>
   );
 }
@@ -71,10 +66,6 @@ export function SafetyTipsPage() {
             <span className="leading-relaxed text-slate-700 dark:text-slate-200">{tip}</span>
           </div>
         ))}
-      </div>
-      <div className="uni-card space-y-3 p-5">
-        <h2 className="text-sm font-extrabold">{t('home.contactAdminTitle')}</h2>
-        <AdminSocialLinks />
       </div>
     </div>
   );

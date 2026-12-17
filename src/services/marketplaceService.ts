@@ -12,6 +12,7 @@ import type {
   PurchaseRequestStatus,
   UserProfile,
 } from '@/types';
+import { normalizeCategory } from '@/utils/category';
 import { compressImageToWebp, validateImageFile } from '@/utils/image';
 
 function requireClient() {
@@ -28,7 +29,7 @@ export async function fetchCategories(): Promise<CategoryItem[]> {
     .select('*')
     .eq('status', 'active')
     .order('id', { ascending: true });
-  return (data ?? []) as CategoryItem[];
+  return ((data ?? []) as CategoryItem[]).map(normalizeCategory);
 }
 
 export async function fetchSiteSettings(): Promise<Record<string, string>> {

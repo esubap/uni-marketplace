@@ -12,6 +12,7 @@ import {
   toggleFavorite,
 } from '@/services/marketplaceService';
 import type { CategoryItem, ProductItem } from '@/types';
+import { getLocalizedCategoryName } from '@/utils/category';
 import { translateCondition } from '@/utils/translateText';
 
 export function ProductsPage() {
@@ -105,7 +106,7 @@ export function ProductsPage() {
           <option value={0}>{t('market.allCategories')}</option>
           {categories.map((cat) => (
             <option key={cat.id} value={cat.id}>
-              {i18n.language === 'am' ? cat.name_am : i18n.language === 'om' ? cat.name_om : cat.name_en}
+              {getLocalizedCategoryName(cat, i18n.language)}
             </option>
           ))}
         </select>
@@ -114,7 +115,6 @@ export function ProductsPage() {
           <option value="">{t('market.allConditions')}</option>
           <option value="Brand New">{translateCondition('Brand New', t)}</option>
           <option value="Like New">{translateCondition('Like New', t)}</option>
-          <option value="Good">{translateCondition('Good', t)}</option>
           <option value="Used">{translateCondition('Used', t)}</option>
           <option value="Needs Repair">{translateCondition('Needs Repair', t)}</option>
         </select>
