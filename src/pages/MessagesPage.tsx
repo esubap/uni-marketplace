@@ -3,13 +3,16 @@ import {
   AlertCircle,
   ArrowLeft,
   Camera,
+  CheckCircle2,
   Download,
+  ExternalLink,
   FileText,
   Image as ImageIcon,
   Loader2,
   MessageSquare,
   Mic,
   Paperclip,
+  RotateCcw,
   Send,
   Trash2,
   Video,
@@ -68,6 +71,32 @@ function formatSeconds(total: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
+function loadSavedDocIds(userId?: string): Set<string> {
+  if (!userId) return new Set();
+  try {
+    const raw = localStorage.getItem(`uni-saved-docs-${userId}`);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? new Set(parsed.filter((x): x is string => typeof x === 'string'))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function persistSavedDocIds(userId: string, ids: Set<string>): void {
+  try {
+    localStorage.setItem(`uni-saved-docs-${userId}`, JSON.stringify([...ids].slice(-500)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function isPreviewableDocument(fileName: string): boolean {
+  return /\.(pdf|txt|csv)$/i.test(fileName);
+}
+
 export function MessagesPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -87,6 +116,13 @@ export function MessagesPage() {
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [docPreview, setDocPreview] = useState<{ src: string; fileName: string } | null>(null);
+  const [savedDocIds, setSavedDocIds] = useState<Set<string>>(() => loadSavedDocIds(user?.id));
+  const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSavedDocIds(loadSavedDocIds(user?.id));
+  }, [user?.id]);
 
   // Message delete modal state
   const [deleteTargetMsg, setDeleteTargetMsg] = useState<ChatMessageItem | null>(null);
@@ -544,6 +580,47 @@ export function MessagesPage() {
     }
   };
 
+  const handleDownloadDocument = async (
+    msgId: string,
+    src: string,
+    fileName: string
+  ) => {
+    if (!user || downloadingDocId === msgId) return;
+    setDownloadingDocId(msgId);
+    setErrMsg(null);
+    try {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error('Could not fetch document.');
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = blobUrl;
+      anchor.download = fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+
+      setSavedDocIds((prev) => {
+        const next = new Set(prev);
+        next.add(msgId);
+        persistSavedDocIds(user.id, next);
+        return next;
+      });
+    } catch {
+      // Fallback: open directly if CORS blocks blob fetch
+      window.open(src, '_blank', 'noopener,noreferrer');
+      setSavedDocIds((prev) => {
+        const next = new Set(prev);
+        next.add(msgId);
+        persistSavedDocIds(user.id, next);
+        return next;
+      });
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
+
   const activeConv = conversations.find((c) => c.id === activeId);
 
   return (
@@ -595,30 +672,44 @@ export function MessagesPage() {
                   setMobileShowChat(true);
                 }}
                 className={cn(
-                  'w-full rounded-xl p-3 text-left transition-colors',
+                  'flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors',
                   activeId === conv.id
                     ? 'bg-teal-50 ring-1 ring-teal-500 dark:bg-teal-500/15'
                     : 'bg-slate-50 hover:bg-slate-100 dark:bg-navy-800 dark:hover:bg-navy-700'
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                    {conv.other_user?.full_name ?? 'Student'}
-                  </p>
-                  {conv.unread_count > 0 && (
-                    <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                      {conv.unread_count}
-                    </span>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-teal-600 to-blue-600 text-sm font-extrabold text-white shadow-sm">
+                  {conv.other_user?.avatar_url ? (
+                    <img
+                      src={conv.other_user.avatar_url}
+                      alt={conv.other_user.full_name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    (conv.other_user?.full_name?.[0] ?? 'S').toUpperCase()
                   )}
                 </div>
-                <p className="truncate text-xs font-semibold text-teal-600 dark:text-teal-400">
-                  {conv.product?.title ?? 'Direct Chat'}
-                </p>
-                {conv.last_message && (
-                  <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                    {formatChatPreview(conv.last_message.content)}
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                      {conv.other_user?.full_name ?? 'Student'}
+                    </p>
+                    {conv.unread_count > 0 && (
+                      <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {conv.unread_count}
+                      </span>
+                    )}
+                  </div>
+                  <p className="truncate text-xs font-semibold text-teal-600 dark:text-teal-400">
+                    {conv.product?.title ?? 'Direct Chat'}
                   </p>
-                )}
+                  {conv.last_message && (
+                    <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                      {formatChatPreview(conv.last_message.content)}
+                    </p>
+                  )}
+                </div>
               </button>
             ))}
           </div>
@@ -632,7 +723,7 @@ export function MessagesPage() {
           >
             {/* Chat Header */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-navy-700 sm:px-4">
-              <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -647,7 +738,18 @@ export function MessagesPage() {
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
-                <MessageSquare className="hidden h-4 w-4 shrink-0 text-teal-600 lg:block" />
+                {/* Circular user profile avatar before Name for both sides */}
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-teal-600 to-blue-600 text-xs font-extrabold text-white ring-2 ring-teal-500/30">
+                  {activeConv?.other_user?.avatar_url ? (
+                    <img
+                      src={activeConv.other_user.avatar_url}
+                      alt={activeConv.other_user.full_name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    (activeConv?.other_user?.full_name?.[0] ?? 'S').toUpperCase()
+                  )}
+                </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
                     {activeConv?.other_user?.full_name ?? 'Conversation'}
@@ -659,10 +761,12 @@ export function MessagesPage() {
                   )}
                 </div>
               </div>
-              {activeConv?.other_user?.username && (
+              {activeConv?.other_user?.username ? (
                 <span className="shrink-0 text-xs font-bold text-teal-600 dark:text-teal-400">
                   @{activeConv.other_user.username}
                 </span>
+              ) : (
+                <MessageSquare className="hidden h-4 w-4 shrink-0 text-teal-600 lg:block" />
               )}
             </div>
 
@@ -716,32 +820,114 @@ export function MessagesPage() {
                           className="max-h-64 w-full max-w-[16rem] rounded-xl bg-black"
                         />
                       ) : parsed.kind === 'file' ? (
-                        <a
-                          href={parsed.src}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download={parsed.fileName}
-                          className={cn(
-                            'flex items-center gap-2.5 rounded-xl px-2 py-1 transition-opacity hover:opacity-90',
-                            isMine ? 'text-white' : 'text-slate-800 dark:text-slate-100'
-                          )}
-                        >
-                          <div
-                            className={cn(
-                              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                              isMine ? 'bg-white/20' : 'bg-teal-500/15 text-teal-600 dark:text-teal-400'
-                            )}
-                          >
-                            <FileText className="h-4 w-4" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate font-bold">{parsed.fileName}</p>
-                            <p className="text-[10px] opacity-80">
-                              {parsed.sizeLabel ? `${parsed.sizeLabel} · ` : ''}Tap to open
-                            </p>
-                          </div>
-                          <Download className="h-4 w-4 shrink-0 opacity-85" />
-                        </a>
+                        (() => {
+                          const isSaved = savedDocIds.has(msg.id);
+                          const isBusy = downloadingDocId === msg.id;
+                          const canPreview = isPreviewableDocument(parsed.fileName);
+                          return (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center gap-2.5 px-1 py-0.5">
+                                <div
+                                  className={cn(
+                                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                                    isMine
+                                      ? 'bg-white/20'
+                                      : 'bg-teal-500/15 text-teal-600 dark:text-teal-400'
+                                  )}
+                                >
+                                  <FileText className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-bold">{parsed.fileName}</p>
+                                  <p className="text-[10px] opacity-80">
+                                    {parsed.sizeLabel ? `${parsed.sizeLabel} · ` : ''}
+                                    {isSaved ? 'Saved to Downloads' : 'Ready to download'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5 px-1">
+                                {!isSaved ? (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() =>
+                                      void handleDownloadDocument(msg.id, parsed.src, parsed.fileName)
+                                    }
+                                    className={cn(
+                                      'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-extrabold transition-colors',
+                                      isMine
+                                        ? 'bg-white/20 text-white hover:bg-white/30'
+                                        : 'bg-teal-600 text-white hover:bg-teal-700'
+                                    )}
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <Download className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>{isBusy ? 'Saving...' : 'Download'}</span>
+                                  </button>
+                                ) : (
+                                  <>
+                                    <span
+                                      className={cn(
+                                        'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-extrabold',
+                                        isMine
+                                          ? 'bg-white/20 text-white'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                      )}
+                                    >
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                      <span>Downloaded</span>
+                                    </span>
+
+                                    {canPreview && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setDocPreview({
+                                            src: parsed.src,
+                                            fileName: parsed.fileName,
+                                          })
+                                        }
+                                        className={cn(
+                                          'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold',
+                                          isMine
+                                            ? 'bg-white/15 text-white hover:bg-white/25'
+                                            : 'bg-slate-200 text-slate-800 hover:bg-slate-300 dark:bg-navy-700 dark:text-slate-100'
+                                        )}
+                                      >
+                                        <ExternalLink className="h-3 w-3" />
+                                        <span>View</span>
+                                      </button>
+                                    )}
+
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      title="Download again"
+                                      onClick={() =>
+                                        void handleDownloadDocument(msg.id, parsed.src, parsed.fileName)
+                                      }
+                                      className={cn(
+                                        'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold opacity-80 hover:opacity-100',
+                                        isMine ? 'bg-white/10 text-white' : 'bg-slate-200/70 dark:bg-navy-700'
+                                      )}
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                      ) : (
+                                        <RotateCcw className="h-3 w-3" />
+                                      )}
+                                      <span>Again</span>
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })()
                       ) : (
                         <p className="whitespace-pre-wrap break-words">{parsed.text}</p>
                       )}
@@ -1041,6 +1227,38 @@ export function MessagesPage() {
                 {t('common.cancel')}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-app Document Preview Modal (PDF / Text / CSV) */}
+      {docPreview && (
+        <div
+          onClick={() => setDocPreview(null)}
+          className="fixed inset-0 z-50 flex flex-col bg-black/85 p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="mx-auto flex h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white dark:bg-navy-900"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-navy-700">
+              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                {docPreview.fileName}
+              </p>
+              <button
+                type="button"
+                onClick={() => setDocPreview(null)}
+                aria-label="Close document preview"
+                className="rounded-lg bg-slate-100 p-1.5 text-slate-600 hover:bg-rose-50 hover:text-rose-600 dark:bg-navy-800 dark:text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <iframe
+              src={docPreview.src}
+              title={docPreview.fileName}
+              className="h-full w-full flex-1 border-0 bg-white"
+            />
           </div>
         </div>
       )}
