@@ -370,8 +370,11 @@ CREATE TABLE IF NOT EXISTS public.messages (
   sender_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   content text NOT NULL,
   is_read boolean NOT NULL DEFAULT false,
+  deleted_for uuid[] NOT NULL DEFAULT '{}',
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS deleted_for uuid[] NOT NULL DEFAULT '{}';
 
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON public.messages(conversation_id, created_at ASC);
 
@@ -495,6 +498,7 @@ BEGIN
     CASE
       WHEN NEW.content LIKE '[img]%' THEN 'Sent a photo'
       WHEN NEW.content LIKE '[voice]%' THEN 'Sent a voice message'
+      WHEN NEW.content LIKE '[video]%' THEN 'Sent a video message'
       ELSE left(NEW.content, 100)
     END,
     'message',
@@ -752,6 +756,60 @@ CREATE POLICY "Participants mark messages read"
     )
   );
 
+DROP POLICY IF EXISTS "Participants delete messages" ON public.messages;
+CREATE POLICY "Participants delete messages"
+  ON public.messages FOR DELETE TO authenticated
+  USING (
+    EXISTS (
+      SELECT 1 FROM public.conversations c
+      WHERE c.id = conversation_id AND auth.uid() IN (c.buyer_id, c.seller_id)
+    )
+  );
+
+CREATE OR REPLACE FUNCTION public.delete_message_for_me(p_message_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+  UPDATE public.messages m
+  SET deleted_for = array_append(coalesce(m.deleted_for, '{}'), auth.uid())
+  FROM public.conversations c
+  WHERE m.id = p_message_id
+    AND c.id = m.conversation_id
+    AND auth.uid() IN (c.buyer_id, c.seller_id)
+    AND NOT (auth.uid() = ANY (coalesce(m.deleted_for, '{}')));
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_message_for_me(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_message_for_me(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.delete_message_for_everyone(p_message_id uuid)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+  DELETE FROM public.messages m
+  USING public.conversations c
+  WHERE m.id = p_message_id
+    AND c.id = m.conversation_id
+    AND auth.uid() IN (c.buyer_id, c.seller_id);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.delete_message_for_everyone(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.delete_message_for_everyone(uuid) TO authenticated;
+
 -- Notifications policies
 DROP POLICY IF EXISTS "Users manage own notifications" ON public.notifications;
 CREATE POLICY "Users manage own notifications"
@@ -812,7 +870,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES
   ('avatars', 'avatars', true, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp']),
   ('product-images', 'product-images', true, 3145728, ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('chat-media', 'chat-media', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav'])
+  ('chat-media', 'chat-media', true, 15728640, ARRAY['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'video/webm', 'video/mp4'])
 ON CONFLICT (id) DO UPDATE SET
   public = true,
   file_size_limit = EXCLUDED.file_size_limit,

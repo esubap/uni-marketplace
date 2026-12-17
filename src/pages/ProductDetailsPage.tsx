@@ -13,16 +13,13 @@ import {
   Send,
   ShoppingBag,
   Tag,
-  Trash2,
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   createPurchaseRequest,
-  deleteProduct,
   fetchFavoriteProductIds,
   fetchProductById,
   getOrCreateConversation,
@@ -55,8 +52,6 @@ export function ProductDetailsPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [showReport, setShowReport] = useState(false);
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!user) {
@@ -189,22 +184,6 @@ export function ProductDetailsPage() {
     setFeedback('Report submitted for admin review.');
   };
 
-  const handleConfirmDelete = async () => {
-    if (!product || !user) return;
-    setDeleting(true);
-    setErrorMsg(null);
-    try {
-      await deleteProduct(product.id);
-      setConfirmDeleteOpen(false);
-      navigate('/products', { replace: true });
-    } catch (err) {
-      setConfirmDeleteOpen(false);
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
-    } finally {
-      setDeleting(false);
-    }
-  };
-
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageBackHeader title={translatedTitle || product.title} backTo="/products" />
@@ -329,19 +308,9 @@ export function ProductDetailsPage() {
             )}
 
             {isOwner ? (
-              <div className="grid grid-cols-2 gap-2">
-                <Link to={`/edit-product/${product.id}`} className="uni-btn-primary justify-center text-xs">
-                  {t('market.editTitle')}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteOpen(true)}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>{t('market.deleteItemBtn')}</span>
-                </button>
-              </div>
+              <Link to={`/edit-product/${product.id}`} className="uni-btn-primary w-full justify-center text-xs">
+                {t('market.editTitle')}
+              </Link>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => void handleChat()} className="uni-btn-primary text-xs">
@@ -475,17 +444,6 @@ export function ProductDetailsPage() {
           )}
         </div>
       </div>
-
-      <ConfirmModal
-        open={confirmDeleteOpen}
-        title={t('market.deleteConfirmTitle')}
-        message={t('market.deleteConfirmDesc')}
-        confirmLabel={t('common.yes')}
-        cancelLabel={t('common.no')}
-        busy={deleting}
-        onConfirm={() => void handleConfirmDelete()}
-        onCancel={() => setConfirmDeleteOpen(false)}
-      />
     </div>
   );
 }

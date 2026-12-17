@@ -191,6 +191,31 @@ export async function uploadChatVoice(
   throw new Error(error.message);
 }
 
+export async function uploadChatVideo(
+  userId: string,
+  blob: Blob,
+  mimeType: string
+): Promise<string> {
+  const client = requireClient();
+  const cleanType = (mimeType || blob.type || 'video/webm').split(';')[0].trim();
+  const ext = cleanType.includes('mp4') ? 'mp4' : 'webm';
+  const path = `${userId}/video_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+  const { error } = await client.storage
+    .from('chat-media')
+    .upload(path, blob, { contentType: cleanType || 'video/webm' });
+
+  if (!error) {
+    return client.storage.from('chat-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  // Short-clip fallback when chat-media bucket is not yet created
+  if (blob.size <= 900 * 1024) {
+    return blobToDataUrl(blob);
+  }
+  throw new Error(error.message);
+}
+
 export async function createProduct(payload: {
   userId: string;
   categoryId: number;
@@ -377,6 +402,28 @@ export async function getOrCreateConversation(
   return data as string;
 }
 
+function getLocalHiddenMessageIds(userId?: string): Set<string> {
+  if (!userId) return new Set();
+  try {
+    const raw = localStorage.getItem(`uni-hidden-msgs-${userId}`);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.filter((x): x is string => typeof x === 'string')) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function addLocalHiddenMessageId(userId: string, messageId: string): void {
+  try {
+    const set = getLocalHiddenMessageIds(userId);
+    set.add(messageId);
+    localStorage.setItem(`uni-hidden-msgs-${userId}`, JSON.stringify([...set].slice(-500)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function fetchConversationsForUser(userId: string): Promise<ConversationItem[]> {
   if (!supabase) return [];
   const { data: convData, error } = await supabase
@@ -397,7 +444,10 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
     .order('created_at', { ascending: false })
     .limit(150);
 
-  const msgs = (msgsData ?? []) as ChatMessageItem[];
+  const hiddenLocal = getLocalHiddenMessageIds(userId);
+  const msgs = ((msgsData ?? []) as ChatMessageItem[]).filter(
+    (m) => !hiddenLocal.has(m.id) && !(Array.isArray(m.deleted_for) && m.deleted_for.includes(userId))
+  );
 
   return (
     convData as Array<
@@ -416,7 +466,10 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
   });
 }
 
-export async function fetchMessages(conversationId: string): Promise<ChatMessageItem[]> {
+export async function fetchMessages(
+  conversationId: string,
+  userId?: string
+): Promise<ChatMessageItem[]> {
   if (!supabase) return [];
   const { data } = await supabase
     .from('messages')
@@ -424,7 +477,38 @@ export async function fetchMessages(conversationId: string): Promise<ChatMessage
     .eq('conversation_id', conversationId)
     .order('created_at', { ascending: true })
     .limit(120);
-  return (data ?? []) as ChatMessageItem[];
+  const hiddenLocal = getLocalHiddenMessageIds(userId);
+  return ((data ?? []) as ChatMessageItem[]).filter(
+    (m) =>
+      !hiddenLocal.has(m.id) &&
+      !(userId && Array.isArray(m.deleted_for) && m.deleted_for.includes(userId))
+  );
+}
+
+export async function deleteMessageForMe(messageId: string, userId: string): Promise<void> {
+  addLocalHiddenMessageId(userId, messageId);
+  if (!supabase) return;
+  await supabase.rpc('delete_message_for_me', { p_message_id: messageId }).then(
+    () => undefined,
+    () => undefined
+  );
+}
+
+export async function deleteMessageForEveryone(messageId: string): Promise<void> {
+  const client = requireClient();
+  const rpcRes = await client.rpc('delete_message_for_everyone', { p_message_id: messageId });
+  if (!rpcRes.error) return;
+
+  // Fallback to direct delete when DELETE RLS policy exists but RPC isn't installed yet
+  const { data, error } = await client
+    .from('messages')
+    .delete()
+    .eq('id', messageId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  if (!data || data.length === 0) {
+    throw new Error('Could not delete for everyone yet. Please run the chat SQL update in Supabase.');
+  }
 }
 
 export async function sendMessage(

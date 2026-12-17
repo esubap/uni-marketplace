@@ -97,6 +97,7 @@ export interface ChatMessageItem {
   sender_id: string;
   content: string;
   is_read: boolean;
+  deleted_for?: string[];
   created_at: string;
 }
 
