@@ -492,7 +492,11 @@ BEGIN
   VALUES (
     v_recipient,
     'New message from ' || coalesce(v_sender_name, 'Student'),
-    left(NEW.content, 100),
+    CASE
+      WHEN NEW.content LIKE '[img]%' THEN 'Sent a photo'
+      WHEN NEW.content LIKE '[voice]%' THEN 'Sent a voice message'
+      ELSE left(NEW.content, 100)
+    END,
     'message',
     '/messages?conv=' || NEW.conversation_id
   );
@@ -803,11 +807,12 @@ CREATE POLICY "Staff insert admin logs"
   ON public.admin_logs FOR INSERT TO authenticated
   WITH CHECK (public.is_staff());
 
--- 12. Storage Buckets (avatars & product-images)
+-- 12. Storage Buckets (avatars, product-images & chat-media)
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES
   ('avatars', 'avatars', true, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('product-images', 'product-images', true, 3145728, ARRAY['image/jpeg', 'image/png', 'image/webp'])
+  ('product-images', 'product-images', true, 3145728, ARRAY['image/jpeg', 'image/png', 'image/webp']),
+  ('chat-media', 'chat-media', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav'])
 ON CONFLICT (id) DO UPDATE SET
   public = true,
   file_size_limit = EXCLUDED.file_size_limit,
@@ -816,13 +821,13 @@ ON CONFLICT (id) DO UPDATE SET
 DROP POLICY IF EXISTS "Public read marketplace images" ON storage.objects;
 CREATE POLICY "Public read marketplace images"
   ON storage.objects FOR SELECT
-  USING (bucket_id IN ('avatars', 'product-images'));
+  USING (bucket_id IN ('avatars', 'product-images', 'chat-media'));
 
 DROP POLICY IF EXISTS "Users upload own marketplace images" ON storage.objects;
 CREATE POLICY "Users upload own marketplace images"
   ON storage.objects FOR INSERT TO authenticated
   WITH CHECK (
-    bucket_id IN ('avatars', 'product-images')
+    bucket_id IN ('avatars', 'product-images', 'chat-media')
     AND auth.uid()::text = (storage.foldername(name))[1]
   );
 
@@ -830,11 +835,11 @@ DROP POLICY IF EXISTS "Users update own marketplace images" ON storage.objects;
 CREATE POLICY "Users update own marketplace images"
   ON storage.objects FOR UPDATE TO authenticated
   USING (
-    bucket_id IN ('avatars', 'product-images')
+    bucket_id IN ('avatars', 'product-images', 'chat-media')
     AND auth.uid()::text = (storage.foldername(name))[1]
   )
   WITH CHECK (
-    bucket_id IN ('avatars', 'product-images')
+    bucket_id IN ('avatars', 'product-images', 'chat-media')
     AND auth.uid()::text = (storage.foldername(name))[1]
   );
 
@@ -842,7 +847,7 @@ DROP POLICY IF EXISTS "Users delete own marketplace images" ON storage.objects;
 CREATE POLICY "Users delete own marketplace images"
   ON storage.objects FOR DELETE TO authenticated
   USING (
-    bucket_id IN ('avatars', 'product-images')
+    bucket_id IN ('avatars', 'product-images', 'chat-media')
     AND (auth.uid()::text = (storage.foldername(name))[1] OR public.is_staff())
   );
 

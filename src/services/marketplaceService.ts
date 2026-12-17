@@ -12,6 +12,7 @@ import type {
   PurchaseRequestStatus,
   UserProfile,
 } from '@/types';
+import { blobToDataUrl } from '@/utils/chatMedia';
 import { normalizeCategory } from '@/utils/category';
 import { compressImageToWebp, validateImageFile } from '@/utils/image';
 
@@ -137,6 +138,57 @@ export async function uploadProductImages(userId: string, files: File[]): Promis
   }
 
   return urls;
+}
+
+export async function uploadChatImage(userId: string, file: File): Promise<string> {
+  const client = requireClient();
+  const isImage =
+    file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|gif)$/i.test(file.name);
+  if (!isImage) {
+    throw new Error('Please choose a valid image file.');
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error('Image must be under 10 MB.');
+  }
+  const compressed = await compressImageToWebp(file, 1080);
+  const path = `${userId}/chat_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
+
+  const { error } = await client.storage
+    .from('product-images')
+    .upload(path, compressed, { contentType: 'image/webp' });
+  if (error) throw new Error(error.message);
+  return client.storage.from('product-images').getPublicUrl(path).data.publicUrl;
+}
+
+export async function uploadChatVoice(
+  userId: string,
+  blob: Blob,
+  mimeType: string
+): Promise<string> {
+  const client = requireClient();
+  const cleanType = (mimeType || blob.type || 'audio/webm').split(';')[0].trim();
+  const ext = cleanType.includes('mp4') || cleanType.includes('m4a')
+    ? 'm4a'
+    : cleanType.includes('ogg')
+      ? 'ogg'
+      : cleanType.includes('wav')
+        ? 'wav'
+        : 'webm';
+  const path = `${userId}/voice_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+  const { error } = await client.storage
+    .from('chat-media')
+    .upload(path, blob, { contentType: cleanType || 'audio/webm' });
+
+  if (!error) {
+    return client.storage.from('chat-media').getPublicUrl(path).data.publicUrl;
+  }
+
+  // Fallback for setups where chat-media bucket has not been created yet
+  if (blob.size <= 650 * 1024) {
+    return blobToDataUrl(blob);
+  }
+  throw new Error(error.message);
 }
 
 export async function createProduct(payload: {

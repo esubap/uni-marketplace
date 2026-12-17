@@ -11,6 +11,7 @@ import {
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
 import type { NotificationItem } from '@/types';
+import { formatChatPreview } from '@/utils/chatMedia';
 import { cn } from '@/utils/cn';
 
 export function NotificationsBell() {
@@ -175,7 +176,9 @@ export function NotificationsBell() {
                     className="min-w-0 flex-1 text-left"
                   >
                     <p className="text-xs font-bold text-slate-900 dark:text-white">{item.title}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{item.body}</p>
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                      {formatChatPreview(item.body)}
+                    </p>
                   </button>
                   <button
                     type="button"
