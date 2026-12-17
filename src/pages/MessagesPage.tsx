@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEv
 import {
   AlertCircle,
   ArrowLeft,
+  AtSign,
+  BookOpen,
   Camera,
   CheckCircle2,
   Download,
   ExternalLink,
   FileText,
+  GraduationCap,
   Image as ImageIcon,
   Loader2,
   MessageSquare,
@@ -15,6 +18,7 @@ import {
   RotateCcw,
   Send,
   Trash2,
+  User,
   Video,
   X,
 } from 'lucide-react';
@@ -35,7 +39,7 @@ import {
   uploadChatVoice,
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
-import type { ChatMessageItem, ConversationItem } from '@/types';
+import type { ChatMessageItem, ConversationItem, UserProfile } from '@/types';
 import {
   encodeChatFileMessage,
   encodeChatImageMessage,
@@ -116,6 +120,7 @@ export function MessagesPage() {
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+  const [viewedUser, setViewedUser] = useState<UserProfile | null>(null);
   const [docPreview, setDocPreview] = useState<{ src: string; fileName: string } | null>(null);
   const [savedDocIds, setSavedDocIds] = useState<Set<string>>(() => loadSavedDocIds(user?.id));
   const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
@@ -738,33 +743,45 @@ export function MessagesPage() {
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
-                {/* Circular user profile avatar before Name for both sides */}
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-teal-600 to-blue-600 text-xs font-extrabold text-white ring-2 ring-teal-500/30">
-                  {activeConv?.other_user?.avatar_url ? (
-                    <img
-                      src={activeConv.other_user.avatar_url}
-                      alt={activeConv.other_user.full_name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    (activeConv?.other_user?.full_name?.[0] ?? 'S').toUpperCase()
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                    {activeConv?.other_user?.full_name ?? 'Conversation'}
-                  </p>
-                  {activeConv?.product?.title && (
-                    <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
-                      {activeConv.product.title}
+                {/* Circular user profile avatar (tap to expand full rectangular profile without email/phone) */}
+                <button
+                  type="button"
+                  disabled={!activeConv?.other_user}
+                  onClick={() => activeConv?.other_user && setViewedUser(activeConv.other_user)}
+                  aria-label="View user profile"
+                  className="flex items-center gap-2.5 min-w-0 text-left transition-opacity hover:opacity-90"
+                >
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-teal-600 to-blue-600 text-xs font-extrabold text-white ring-2 ring-teal-500/30">
+                    {activeConv?.other_user?.avatar_url ? (
+                      <img
+                        src={activeConv.other_user.avatar_url}
+                        alt={activeConv.other_user.full_name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      (activeConv?.other_user?.full_name?.[0] ?? 'S').toUpperCase()
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                      {activeConv?.other_user?.full_name ?? 'Conversation'}
                     </p>
-                  )}
-                </div>
+                    {activeConv?.product?.title && (
+                      <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
+                        {activeConv.product.title}
+                      </p>
+                    )}
+                  </div>
+                </button>
               </div>
               {activeConv?.other_user?.username ? (
-                <span className="shrink-0 text-xs font-bold text-teal-600 dark:text-teal-400">
+                <button
+                  type="button"
+                  onClick={() => activeConv.other_user && setViewedUser(activeConv.other_user)}
+                  className="shrink-0 text-xs font-bold text-teal-600 hover:underline dark:text-teal-400"
+                >
                   @{activeConv.other_user.username}
-                </span>
+                </button>
               ) : (
                 <MessageSquare className="hidden h-4 w-4 shrink-0 text-teal-600 lg:block" />
               )}
@@ -1259,6 +1276,89 @@ export function MessagesPage() {
               title={docPreview.fileName}
               className="h-full w-full flex-1 border-0 bg-white"
             />
+          </div>
+        </div>
+      )}
+
+      {/* Expandable Rectangular User Profile Card (Name, Username, Department, Bio — NO email or phone) */}
+      {viewedUser && (
+        <div
+          onClick={() => setViewedUser(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="uni-card relative w-full max-w-md overflow-hidden shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setViewedUser(null)}
+              aria-label="Close profile"
+              className="absolute right-3 top-3 z-10 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/75"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            {/* Full Rectangular Profile Image */}
+            <div className="flex w-full items-center justify-center bg-slate-900">
+              {viewedUser.avatar_url ? (
+                <img
+                  src={viewedUser.avatar_url}
+                  alt={viewedUser.full_name}
+                  className="max-h-80 w-full object-contain"
+                />
+              ) : (
+                <div className="flex h-52 w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-teal-600 via-cyan-600 to-blue-600 text-white">
+                  <User className="h-12 w-12 opacity-90" />
+                  <span className="text-3xl font-extrabold">
+                    {(viewedUser.full_name?.[0] ?? 'S').toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Public Profile Info Only (Name, Username, Department, Bio — email & phone hidden for privacy) */}
+            <div className="space-y-3 p-5">
+              <div>
+                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {viewedUser.full_name}
+                </h3>
+                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
+                  <AtSign className="h-3.5 w-3.5" />
+                  <span>{viewedUser.username}</span>
+                </p>
+              </div>
+
+              {(viewedUser.department || viewedUser.year_of_study) && (
+                <div className="uni-surface flex flex-wrap items-center gap-3 rounded-xl p-3 text-xs">
+                  {viewedUser.department && (
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                      <BookOpen className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>{viewedUser.department}</span>
+                    </span>
+                  )}
+                  {viewedUser.year_of_study && (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                      <GraduationCap className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                      <span>{viewedUser.year_of_study}</span>
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {viewedUser.bio?.trim() && (
+                <div className="uni-surface rounded-xl p-3">
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                    {t('profile.bioLabel')}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                    {viewedUser.bio}
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
