@@ -119,7 +119,7 @@ export function SellProductPage() {
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Engineering Calculus Textbook / HP Laptop"
+              placeholder={t('market.titlePlaceholder')}
               className="uni-input"
             />
           </div>
@@ -148,7 +148,7 @@ export function SellProductPage() {
               required
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              placeholder="500"
+              placeholder={t('market.pricePlaceholder')}
               className="uni-input"
             />
           </div>
@@ -175,7 +175,7 @@ export function SellProductPage() {
               required
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="e.g., Main Library / Dormitory Block / Student Lounge"
+              placeholder={t('market.locationPlaceholder')}
               className="uni-input"
             />
           </div>

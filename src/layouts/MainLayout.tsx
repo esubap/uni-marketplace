@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Ban, Info } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Footer } from '@/components/layout/Footer';
 import { Navbar } from '@/components/layout/Navbar';
@@ -8,8 +9,10 @@ import { isSupabaseConfigured } from '@/services/supabase';
 
 export function MainLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const { profile } = useAuth();
   const isRestricted = profile && (profile.status === 'banned' || profile.status === 'suspended');
+  const isHome = pathname === '/';
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900 dark:bg-navy-900 dark:text-slate-100">
@@ -32,7 +35,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
           </span>
         </div>
       )}
-      <main className="flex-1">{children}</main>
+      <main className={isHome ? 'flex-1' : 'flex-1 pb-24 md:pb-0'}>{children}</main>
       <Footer />
     </div>
   );
