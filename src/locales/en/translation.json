@@ -154,6 +154,9 @@
     "markSold": "Mark Sold",
     "markActive": "Mark Active",
     "deleteListing": "Delete",
+    "deleteItemBtn": "Delete Item",
+    "deleteConfirmTitle": "Are you sure you want to delete this item?",
+    "deleteConfirmDesc": "This item and all of its photos and details will be permanently removed.",
     "offerPrice": "Offered Price (ETB)",
     "meetingPlace": "Suggested Campus Meeting Spot",
     "preferredDate": "Preferred Date",
@@ -234,6 +237,8 @@
     "loading": "Loading...",
     "save": "Save Changes",
     "cancel": "Cancel",
+    "yes": "Yes",
+    "no": "No",
     "saved": "Saved successfully!",
     "errorGeneric": "Something went wrong. Please try again."
   }

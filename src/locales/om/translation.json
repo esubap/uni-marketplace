@@ -154,6 +154,9 @@
     "markSold": "Gurgurameera",
     "markActive": "Banaa Godhi",
     "deleteListing": "Haqi",
+    "deleteItemBtn": "Meeshaa Haqi",
+    "deleteConfirmTitle": "Meeshaa kana haquuf mirkaneeffatteettaa?",
+    "deleteConfirmDesc": "Meeshaan kun suuraa fi odeeffannoo isaa hunda waliin yeroo hundaaf ni haqama.",
     "offerPrice": "Gatii Dhiyaate (ETB)",
     "meetingPlace": "Bakka Walgahii",
     "preferredDate": "Guyyaa Filatame",
@@ -234,6 +237,8 @@
     "loading": "Fe'aa jira...",
     "save": "Jijjiirama Olkaa'i",
     "cancel": "Haqi",
+    "yes": "Eeyyee",
+    "no": "Lakki",
     "saved": "Milkaa'inaan olkaa'ameera!",
     "errorGeneric": "Dogoggorri uumameera. Irra deebi'ii yaali."
   }

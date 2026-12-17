@@ -249,8 +249,25 @@ export async function updateProduct(
 
 export async function deleteProduct(productId: string): Promise<void> {
   const client = requireClient();
+  const { data: existing } = await client
+    .from('products')
+    .select('image_urls')
+    .eq('id', productId)
+    .maybeSingle();
+
   const { error } = await client.from('products').delete().eq('id', productId);
   if (error) throw new Error(error.message);
+
+  // Best-effort cleanup of stored images belonging to this deleted product
+  const urls = Array.isArray((existing as { image_urls?: string[] } | null)?.image_urls)
+    ? ((existing as { image_urls: string[] }).image_urls)
+    : [];
+  const paths = urls
+    .map((url) => url.split('/product-images/')[1]?.split('?')[0])
+    .filter((p): p is string => Boolean(p));
+  if (paths.length > 0) {
+    await client.storage.from('product-images').remove(paths).catch(() => undefined);
+  }
 }
 
 // Favorites

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CheckCircle2, Edit3, Loader2, PlusCircle, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { deleteProduct, fetchProducts, updateProduct } from '@/services/marketplaceService';
@@ -12,6 +13,8 @@ export function MyProductsPage() {
   const { user } = useAuth();
   const [items, setItems] = useState<ProductItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -24,6 +27,18 @@ export function MyProductsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
+    try {
+      await deleteProduct(deleteTargetId);
+      setDeleteTargetId(null);
+      await load();
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -89,17 +104,28 @@ export function MyProductsPage() {
                 </Link>
                 <button
                   type="button"
-                  onClick={() => void deleteProduct(item.id).then(load)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                  onClick={() => setDeleteTargetId(item.id)}
+                  className="inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>{t('market.deleteListing')}</span>
+                  <span>{t('market.deleteItemBtn')}</span>
                 </button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(deleteTargetId)}
+        title={t('market.deleteConfirmTitle')}
+        message={t('market.deleteConfirmDesc')}
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        busy={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </div>
   );
 }

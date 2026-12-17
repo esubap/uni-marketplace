@@ -2,10 +2,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   createProduct,
+  deleteProduct,
   fetchCategories,
   fetchProductById,
   updateProduct,
@@ -34,6 +36,8 @@ export function SellProductPage() {
   const [existingUrls, setExistingUrls] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -94,6 +98,22 @@ export function SellProductPage() {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!id || !user) return;
+    setDeleting(true);
+    setErrorMsg(null);
+    try {
+      await deleteProduct(id);
+      setConfirmDeleteOpen(false);
+      navigate('/products', { replace: true });
+    } catch (err) {
+      setConfirmDeleteOpen(false);
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -228,11 +248,34 @@ export function SellProductPage() {
           </div>
         </div>
 
-        <button type="submit" disabled={busy} className="uni-btn-primary w-full py-3">
+        <button type="submit" disabled={busy || deleting} className="uni-btn-primary w-full py-3">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           <span>{isEditing ? t('market.saveBtn') : t('market.publishBtn')}</span>
         </button>
+
+        {isEditing && id && (
+          <button
+            type="button"
+            disabled={busy || deleting}
+            onClick={() => setConfirmDeleteOpen(true)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-extrabold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>{t('market.deleteItemBtn')}</span>
+          </button>
+        )}
       </form>
+
+      <ConfirmModal
+        open={confirmDeleteOpen}
+        title={t('market.deleteConfirmTitle')}
+        message={t('market.deleteConfirmDesc')}
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        busy={deleting}
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </div>
   );
 }

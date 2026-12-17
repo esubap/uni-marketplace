@@ -154,6 +154,9 @@
     "markSold": "ተሽጧል በል",
     "markActive": "ክፍት አድርግ",
     "deleteListing": "አጥፋ",
+    "deleteItemBtn": "እቃውን አጥፋ",
+    "deleteConfirmTitle": "ይህን እቃ ለማጥፋት እርግጠኛ ነዎት?",
+    "deleteConfirmDesc": "ይህ እቃ ከሁሉም ፎቶዎች እና መረጃዎች ጋር እስከመጨረሻው ይጠፋል።",
     "offerPrice": "የቀረበ ዋጋ (ብር)",
     "meetingPlace": "የሚገናኙበት ቦታ",
     "preferredDate": "የተመረጠ ቀን",
@@ -234,6 +237,8 @@
     "loading": "በመጫን ላይ...",
     "save": "ለውጦችን አስቀምጥ",
     "cancel": "ሰርዝ",
+    "yes": "አዎ",
+    "no": "አይ",
     "saved": "በተሳካ ሁኔታ ተቀምጧል!",
     "errorGeneric": "ችግር ተፈጥሯል። እባክዎ እንደገና ይሞክሩ።"
   }
