@@ -110,21 +110,15 @@ export function HomePage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Link to="/sell" className="uni-btn-primary text-xs sm:text-sm">
-                    <PlusCircle className="h-4 w-4" />
-                    <span>{t('nav.sell')}</span>
-                  </Link>
+                <div className="px-1 pt-1 pb-0.5">
                   {isStaff || user.email?.toLowerCase() === 'sesuba21@gmail.com' ? (
-                    <Link
-                      to="/admin"
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/60 transition-all hover:brightness-110 sm:text-sm"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
+                    <Link to="/admin" className="uni-btn-admin w-full">
+                      <ShieldCheck className="h-5 w-5" />
                       <span>{t('nav.admin')}</span>
+                      <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (
-                    <Link to="/dashboard" className="uni-btn-secondary text-xs sm:text-sm">
+                    <Link to="/dashboard" className="uni-btn-secondary w-full justify-center py-3 text-sm">
                       <LayoutDashboard className="h-4 w-4" />
                       <span>{t('nav.dashboard')}</span>
                     </Link>
@@ -157,20 +151,11 @@ export function HomePage() {
 
       {/* Simple Home Quick Menu Hub (All Menus in Home!) */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-              {t('home.quickMenuTitle')}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.quickMenuSub')}</p>
-          </div>
-          {isStaff && (
-            <Link to="/admin" className="uni-btn-admin w-full sm:w-auto">
-              <ShieldCheck className="h-5 w-5" />
-              <span>{t('nav.admin')}</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          )}
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+            {t('home.quickMenuTitle')}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.quickMenuSub')}</p>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
