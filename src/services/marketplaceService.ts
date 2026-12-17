@@ -71,7 +71,7 @@ export async function fetchProducts(filters?: {
     .select('*, seller:profiles(*), category:categories(*)');
 
   if (!filters?.includeAllStatuses) {
-    query = query.eq('status', 'active');
+    query = query.in('status', ['active', 'sold']);
   }
   if (filters?.userId) {
     query = query.eq('user_id', filters.userId);

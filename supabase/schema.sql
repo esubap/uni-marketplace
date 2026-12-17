@@ -677,7 +677,7 @@ CREATE POLICY "Admin manage categories"
 DROP POLICY IF EXISTS "Public view active products" ON public.products;
 CREATE POLICY "Public view active products"
   ON public.products FOR SELECT
-  USING (status = 'active' OR auth.uid() = user_id OR public.is_staff());
+  USING (status IN ('active', 'sold') OR auth.uid() = user_id OR public.is_staff());
 
 DROP POLICY IF EXISTS "Users create own products" ON public.products;
 CREATE POLICY "Users create own products"

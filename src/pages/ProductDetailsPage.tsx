@@ -247,13 +247,31 @@ export function ProductDetailsPage() {
         {/* Details & Actions */}
         <div className="space-y-5 lg:col-span-5">
           <div className="uni-card space-y-4 p-6">
-            <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <p className="text-3xl font-extrabold text-teal-600 dark:text-teal-400">
                 {Number(product.price).toLocaleString()} {t('market.currency')}
               </p>
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold dark:bg-navy-800">
-                {translateCondition(product.condition, t)}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-extrabold ${
+                    product.status === 'sold'
+                      ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300'
+                      : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      product.status === 'sold' ? 'bg-rose-500' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span>
+                    {product.status === 'sold' ? t('market.statusSold') : t('market.statusAvailable')}
+                  </span>
+                </span>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold dark:bg-navy-800">
+                  {translateCondition(product.condition, t)}
+                </span>
+              </div>
             </div>
 
             <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
@@ -335,85 +353,95 @@ export function ProductDetailsPage() {
             )}
           </div>
 
-          {!isOwner && (
-            <form onSubmit={handleSendOffer} className="uni-card space-y-3 p-5">
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {t('market.sendRequest')}
-              </h3>
-
-              {/* Seller item price & meetup spot are read-only so buyers cannot alter listing info */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="uni-surface rounded-xl px-3.5 py-2.5">
-                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <Tag className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                    <span>{t('market.priceLabel')}</span>
-                  </p>
-                  <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
-                    {Number(product.price).toLocaleString()} {t('market.currency')}
-                  </p>
-                </div>
-
-                <div className="uni-surface rounded-xl px-3.5 py-2.5">
-                  <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    <MapPin className="h-3 w-3 text-teal-600 dark:text-teal-400" />
-                    <span>{t('market.location')}</span>
-                  </p>
-                  <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                    {translatedLocation || product.location || t('market.campusMeetup')}
-                  </p>
-                </div>
+          {!isOwner &&
+            (product.status === 'sold' ? (
+              <div className="uni-card border-rose-300/70 bg-rose-50/70 p-5 text-center dark:border-rose-500/30 dark:bg-rose-500/10">
+                <p className="text-sm font-extrabold text-rose-700 dark:text-rose-300">
+                  {t('market.statusSold')}
+                </p>
+                <p className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-200/80">
+                  {t('market.alreadySoldNotice')}
+                </p>
               </div>
+            ) : (
+              <form onSubmit={handleSendOffer} className="uni-card space-y-3 p-5">
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  {t('market.sendRequest')}
+                </h3>
 
-              <div>
-                <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
-                  {t('market.preferredDate')}
-                </label>
-                <div className="relative">
-                  <input
-                    type="date"
-                    min={todayIso}
-                    value={preferredDate}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val && val < todayIso) {
-                        setErrorMsg('Past dates cannot be selected. Please pick today or a future date.');
-                        setPreferredDate('');
-                        return;
-                      }
-                      setErrorMsg(null);
-                      setPreferredDate(val);
-                    }}
-                    onClick={(e) => {
-                      try {
-                        (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
-                      } catch {
-                        // Native mobile browser handles tap directly
-                      }
-                    }}
-                    className={`uni-input uni-date-input pr-10 ${!preferredDate ? 'uni-date-empty' : ''}`}
-                  />
-                  {!preferredDate && (
-                    <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                      dd/mm/yyyy
-                    </span>
-                  )}
-                  <Calendar className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                {/* Seller item price & meetup spot are read-only so buyers cannot alter listing info */}
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="uni-surface rounded-xl px-3.5 py-2.5">
+                    <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <Tag className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                      <span>{t('market.priceLabel')}</span>
+                    </p>
+                    <p className="mt-0.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                      {Number(product.price).toLocaleString()} {t('market.currency')}
+                    </p>
+                  </div>
+
+                  <div className="uni-surface rounded-xl px-3.5 py-2.5">
+                    <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <MapPin className="h-3 w-3 text-teal-600 dark:text-teal-400" />
+                      <span>{t('market.location')}</span>
+                    </p>
+                    <p className="mt-0.5 truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                      {translatedLocation || product.location || t('market.campusMeetup')}
+                    </p>
+                  </div>
                 </div>
-              </div>
 
-              <textarea
-                rows={2}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t('market.noteOptional')}
-                className="uni-input"
-              />
-              <button type="submit" disabled={busyRequest} className="uni-btn-primary w-full text-xs">
-                {busyRequest ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                <span>{t('market.sendRequest')}</span>
-              </button>
-            </form>
-          )}
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {t('market.preferredDate')}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="date"
+                      min={todayIso}
+                      value={preferredDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val && val < todayIso) {
+                          setErrorMsg('Past dates cannot be selected. Please pick today or a future date.');
+                          setPreferredDate('');
+                          return;
+                        }
+                        setErrorMsg(null);
+                        setPreferredDate(val);
+                      }}
+                      onClick={(e) => {
+                        try {
+                          (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+                        } catch {
+                          // Native mobile browser handles tap directly
+                        }
+                      }}
+                      className={`uni-input uni-date-input pr-10 ${!preferredDate ? 'uni-date-empty' : ''}`}
+                    />
+                    {!preferredDate && (
+                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
+                        dd/mm/yyyy
+                      </span>
+                    )}
+                    <Calendar className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  </div>
+                </div>
+
+                <textarea
+                  rows={2}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t('market.noteOptional')}
+                  className="uni-input"
+                />
+                <button type="submit" disabled={busyRequest} className="uni-btn-primary w-full text-xs">
+                  {busyRequest ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  <span>{t('market.sendRequest')}</span>
+                </button>
+              </form>
+            ))}
 
           {!isOwner && user && (
             <div className="uni-card p-4">

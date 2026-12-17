@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { CheckCircle2, ImagePlus, Loader2, Tag, Trash2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
@@ -13,7 +13,7 @@ import {
   updateProduct,
   uploadProductImages,
 } from '@/services/marketplaceService';
-import type { CategoryItem, ProductCondition } from '@/types';
+import type { CategoryItem, ProductCondition, ProductStatus } from '@/types';
 import { getLocalizedCategoryName } from '@/utils/category';
 import { translateCondition } from '@/utils/translateText';
 
@@ -35,7 +35,10 @@ export function SellProductPage() {
   const [description, setDescription] = useState('');
   const [existingUrls, setExistingUrls] = useState<string[]>([]);
   const [files, setFiles] = useState<File[]>([]);
+  const [itemStatus, setItemStatus] = useState<ProductStatus>('active');
   const [busy, setBusy] = useState(false);
+  const [confirmStatusOpen, setConfirmStatusOpen] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -58,6 +61,7 @@ export function SellProductPage() {
       setLocation(item.location);
       setDescription(item.description);
       setExistingUrls(item.image_urls ?? []);
+      setItemStatus(item.status);
     });
   }, [id]);
 
@@ -114,6 +118,23 @@ export function SellProductPage() {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleConfirmStatusToggle = async () => {
+    if (!id || !user) return;
+    setUpdatingStatus(true);
+    setErrorMsg(null);
+    try {
+      const nextStatus: ProductStatus = itemStatus === 'sold' ? 'active' : 'sold';
+      await updateProduct(id, { status: nextStatus });
+      setItemStatus(nextStatus);
+      setConfirmStatusOpen(false);
+    } catch (err) {
+      setConfirmStatusOpen(false);
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -248,23 +269,60 @@ export function SellProductPage() {
           </div>
         </div>
 
-        <button type="submit" disabled={busy || deleting} className="uni-btn-primary w-full py-3">
+        <button type="submit" disabled={busy || deleting || updatingStatus} className="uni-btn-primary w-full py-3">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
           <span>{isEditing ? t('market.saveBtn') : t('market.publishBtn')}</span>
         </button>
 
         {isEditing && id && (
-          <button
-            type="button"
-            disabled={busy || deleting}
-            onClick={() => setConfirmDeleteOpen(true)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-extrabold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
-          >
-            <Trash2 className="h-4 w-4" />
-            <span>{t('market.deleteItemBtn')}</span>
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {/* Single interchanging Available <-> Sold status button inside Edit Listing */}
+            <button
+              type="button"
+              disabled={busy || deleting || updatingStatus}
+              onClick={() => setConfirmStatusOpen(true)}
+              className={`inline-flex w-full items-center justify-center gap-2 rounded-xl border px-5 py-3 text-sm font-extrabold transition-colors disabled:opacity-60 ${
+                itemStatus === 'sold'
+                  ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:hover:bg-emerald-500/25'
+              }`}
+            >
+              {itemStatus === 'sold' ? <Tag className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+              <span>{itemStatus === 'sold' ? t('market.statusSold') : t('market.statusAvailable')}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={busy || deleting || updatingStatus}
+              onClick={() => setConfirmDeleteOpen(true)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-5 py-3 text-sm font-extrabold text-rose-700 transition-colors hover:bg-rose-100 disabled:opacity-60 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>{t('market.deleteItemBtn')}</span>
+            </button>
+          </div>
         )}
       </form>
+
+      <ConfirmModal
+        open={confirmStatusOpen}
+        title={
+          itemStatus === 'sold'
+            ? t('market.markAvailableConfirmTitle')
+            : t('market.markSoldConfirmTitle')
+        }
+        message={
+          itemStatus === 'sold'
+            ? t('market.markAvailableConfirmDesc')
+            : t('market.markSoldConfirmDesc')
+        }
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        variant={itemStatus === 'sold' ? 'primary' : 'danger'}
+        busy={updatingStatus}
+        onConfirm={() => void handleConfirmStatusToggle()}
+        onCancel={() => setConfirmStatusOpen(false)}
+      />
 
       <ConfirmModal
         open={confirmDeleteOpen}

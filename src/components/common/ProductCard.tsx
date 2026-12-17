@@ -42,11 +42,6 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-extrabold text-slate-800 shadow-sm dark:bg-navy-900/90 dark:text-slate-100">
           {conditionLabel}
         </span>
-        {product.status !== 'active' && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-white">
-            {product.status}
-          </span>
-        )}
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
@@ -91,11 +86,31 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
             </span>
           </div>
 
-          {catName && (
-            <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              {catName}
-            </p>
-          )}
+          <div className="flex items-center justify-between gap-2">
+            {catName ? (
+              <p className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                {catName}
+              </p>
+            ) : (
+              <span />
+            )}
+            <span
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${
+                product.status === 'sold'
+                  ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300'
+                  : 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  product.status === 'sold' ? 'bg-rose-500' : 'bg-emerald-500'
+                }`}
+              />
+              <span>
+                {product.status === 'sold' ? t('market.statusSold') : t('market.statusAvailable')}
+              </span>
+            </span>
+          </div>
 
           <Link
             to={`/products/${product.id}`}
