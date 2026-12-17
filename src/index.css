@@ -44,6 +44,10 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition-all duration-200 hover:bg-slate-100 active:scale-[0.98] dark:border-navy-700 dark:bg-navy-800 dark:text-slate-100 dark:hover:bg-navy-700;
   }
 
+  .uni-btn-admin {
+    @apply inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-6 py-3.5 text-sm font-extrabold tracking-wide text-white shadow-lg shadow-amber-500/25 ring-1 ring-amber-300/60 transition-all duration-200 hover:-translate-y-0.5 hover:brightness-110 active:scale-[0.98] sm:text-base;
+  }
+
   /* Consistent date input appearance on mobile and desktop with custom calendar icon */
   .uni-date-input {
     position: relative;

@@ -170,13 +170,13 @@ export function SettingsPage() {
           {isStaff && (
             <Link
               to="/admin"
-              className="flex items-center justify-between rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-extrabold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 sm:col-span-2"
+              className="uni-btn-admin justify-between sm:col-span-2"
             >
               <span className="flex items-center gap-2.5">
-                <ShieldCheck className="h-4 w-4" />
+                <ShieldCheck className="h-5 w-5" />
                 <span>{t('nav.admin')}</span>
               </span>
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight className="h-5 w-5" />
             </Link>
           )}
         </div>

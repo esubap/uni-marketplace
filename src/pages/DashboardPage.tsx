@@ -90,8 +90,8 @@ export function DashboardPage() {
           <span>{t('nav.settings')}</span>
         </Link>
         {isStaff && (
-          <Link to="/admin" className="uni-btn-primary text-xs sm:col-span-2">
-            <ShieldCheck className="h-4 w-4" />
+          <Link to="/admin" className="uni-btn-admin col-span-2 sm:col-span-2">
+            <ShieldCheck className="h-5 w-5" />
             <span>{t('nav.admin')}</span>
           </Link>
         )}

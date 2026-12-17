@@ -211,9 +211,9 @@ export function Navbar() {
                 {isStaff && (
                   <Link
                     to="/admin"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-300/50 transition-all hover:brightness-110"
                   >
-                    <ShieldCheck className="h-3.5 w-3.5" />
+                    <ShieldCheck className="h-4 w-4" />
                     <span>{t('nav.admin')}</span>
                   </Link>
                 )}
@@ -341,9 +341,9 @@ export function Navbar() {
                 <Link
                   to="/admin"
                   onClick={() => setMobileOpen(false)}
-                  className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs font-extrabold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300"
+                  className="uni-btn-admin col-span-2 w-full py-3 text-sm"
                 >
-                  <ShieldCheck className="h-4 w-4" />
+                  <ShieldCheck className="h-5 w-5" />
                   <span>{t('nav.admin')}</span>
                 </Link>
               )}

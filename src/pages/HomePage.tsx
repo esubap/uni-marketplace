@@ -111,21 +111,24 @@ export function HomePage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5">
-                  <Link to="/sell" className="uni-btn-primary text-xs">
+                  <Link to="/sell" className="uni-btn-primary text-xs sm:text-sm">
                     <PlusCircle className="h-4 w-4" />
                     <span>{t('nav.sell')}</span>
                   </Link>
-                  <Link
-                    to={isStaff || user.email?.toLowerCase() === 'sesuba21@gmail.com' ? '/admin' : '/dashboard'}
-                    className="uni-btn-secondary text-xs"
-                  >
-                    <LayoutDashboard className="h-4 w-4" />
-                    <span>
-                      {isStaff || user.email?.toLowerCase() === 'sesuba21@gmail.com'
-                        ? t('nav.admin')
-                        : t('nav.dashboard')}
-                    </span>
-                  </Link>
+                  {isStaff || user.email?.toLowerCase() === 'sesuba21@gmail.com' ? (
+                    <Link
+                      to="/admin"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-amber-500/25 ring-1 ring-amber-300/60 transition-all hover:brightness-110 sm:text-sm"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>{t('nav.admin')}</span>
+                    </Link>
+                  ) : (
+                    <Link to="/dashboard" className="uni-btn-secondary text-xs sm:text-sm">
+                      <LayoutDashboard className="h-4 w-4" />
+                      <span>{t('nav.dashboard')}</span>
+                    </Link>
+                  )}
                 </div>
               </div>
             ) : (
@@ -162,12 +165,10 @@ export function HomePage() {
             <p className="text-xs text-slate-500 dark:text-slate-400">{t('home.quickMenuSub')}</p>
           </div>
           {isStaff && (
-            <Link
-              to="/admin"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-amber-600"
-            >
-              <ShieldCheck className="h-4 w-4" />
+            <Link to="/admin" className="uni-btn-admin w-full sm:w-auto">
+              <ShieldCheck className="h-5 w-5" />
               <span>{t('nav.admin')}</span>
+              <ArrowRight className="h-4 w-4" />
             </Link>
           )}
         </div>
