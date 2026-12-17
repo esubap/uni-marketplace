@@ -18,6 +18,7 @@ import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
 import { cn } from '@/utils/cn';
+import { hasMeaningfulBio } from '@/utils/profile';
 import { validateUsername } from '@/utils/username';
 
 export function ProfilePage() {
@@ -276,7 +277,7 @@ export function ProfilePage() {
                 {t('profile.bioLabel')}
               </p>
               <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">
-                {profile?.bio?.trim() || t('profile.noBio')}
+                {hasMeaningfulBio(profile?.bio) ? profile?.bio?.trim() : t('profile.noBio')}
               </p>
             </div>
 

@@ -49,6 +49,7 @@ import {
   parseChatMessage,
 } from '@/utils/chatMedia';
 import { cn } from '@/utils/cn';
+import { hasMeaningfulBio } from '@/utils/profile';
 
 type RecordMode = 'audio' | 'video';
 
@@ -1348,7 +1349,7 @@ export function MessagesPage() {
                 </div>
               )}
 
-              {viewedUser.bio?.trim() && (
+              {hasMeaningfulBio(viewedUser.bio) && (
                 <div className="uni-surface rounded-xl p-3">
                   <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                     {t('profile.bioLabel')}
