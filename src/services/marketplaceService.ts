@@ -216,6 +216,35 @@ export async function uploadChatVideo(
   throw new Error(error.message);
 }
 
+export async function uploadChatDocument(
+  userId: string,
+  file: File
+): Promise<{ url: string; fileName: string; sizeBytes: number }> {
+  const client = requireClient();
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error('Document must be under 15 MB.');
+  }
+  const safeBase = file.name.replace(/[^A-Za-z0-9._-]+/g, '_') || 'document';
+  const path = `${userId}/doc_${Date.now()}_${safeBase}`;
+  const mime = file.type || 'application/octet-stream';
+
+  const { error } = await client.storage
+    .from('chat-media')
+    .upload(path, file, { contentType: mime });
+
+  if (!error) {
+    const publicUrl = client.storage.from('chat-media').getPublicUrl(path).data.publicUrl;
+    return { url: publicUrl, fileName: file.name, sizeBytes: file.size };
+  }
+
+  // Fallback for compact PDF/Word docs when chat-media bucket or document MIME hasn't been enabled yet
+  if (file.size <= 800 * 1024) {
+    const dataUrl = await blobToDataUrl(file);
+    return { url: dataUrl, fileName: file.name, sizeBytes: file.size };
+  }
+  throw new Error(error.message);
+}
+
 export async function createProduct(payload: {
   userId: string;
   categoryId: number;

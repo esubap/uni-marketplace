@@ -2,6 +2,7 @@ export type ParsedChatMessage =
   | { kind: 'image'; src: string; caption?: string }
   | { kind: 'voice'; src: string }
   | { kind: 'video'; src: string }
+  | { kind: 'file'; src: string; fileName: string; sizeLabel?: string }
   | { kind: 'text'; text: string };
 
 export function encodeChatImageMessage(url: string): string {
@@ -14,6 +15,22 @@ export function encodeChatVoiceMessage(src: string): string {
 
 export function encodeChatVideoMessage(src: string): string {
   return `[video]${src}[/video]`;
+}
+
+export function formatBytesLabel(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function encodeChatFileMessage(
+  src: string,
+  fileName: string,
+  sizeBytes = 0
+): string {
+  const safeName = fileName.replace(/[|\[\]\r\n]/g, '_').trim() || 'document';
+  return `[file]${src}|${safeName}|${Math.max(0, Math.round(sizeBytes))}[/file]`;
 }
 
 export function parseChatMessage(content: string): ParsedChatMessage {
@@ -34,6 +51,16 @@ export function parseChatMessage(content: string): ParsedChatMessage {
     return { kind: 'video', src: videoMatch[1].trim() };
   }
 
+  const fileMatch = content.match(/^\[file\]([\s\S]+?)\[\/file\]$/);
+  if (fileMatch) {
+    const parts = fileMatch[1].split('|');
+    const src = (parts[0] ?? '').trim();
+    const fileName = (parts[1] ?? 'Document').trim() || 'Document';
+    const bytes = Number(parts[2] ?? 0);
+    const sizeLabel = bytes > 0 ? formatBytesLabel(bytes) : undefined;
+    return { kind: 'file', src, fileName, sizeLabel };
+  }
+
   return { kind: 'text', text: content };
 }
 
@@ -42,6 +69,7 @@ export function formatChatPreview(content: string | null | undefined): string {
   if (content.startsWith('[img]')) return '📷 Photo';
   if (content.startsWith('[voice]')) return '🎤 Voice message';
   if (content.startsWith('[video]')) return '🎥 Video message';
+  if (content.startsWith('[file]')) return '📄 Document';
   return content;
 }
 
@@ -50,9 +78,9 @@ export function blobToDataUrl(blob: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onloadend = () => {
       if (typeof reader.result === 'string') resolve(reader.result);
-      else reject(new Error('Could not encode media recording.'));
+      else reject(new Error('Could not encode file.'));
     };
-    reader.onerror = () => reject(new Error('Failed to read media recording.'));
+    reader.onerror = () => reject(new Error('Failed to read file.'));
     reader.readAsDataURL(blob);
   });
 }

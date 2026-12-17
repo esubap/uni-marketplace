@@ -499,6 +499,7 @@ BEGIN
       WHEN NEW.content LIKE '[img]%' THEN 'Sent a photo'
       WHEN NEW.content LIKE '[voice]%' THEN 'Sent a voice message'
       WHEN NEW.content LIKE '[video]%' THEN 'Sent a video message'
+      WHEN NEW.content LIKE '[file]%' THEN 'Sent a document'
       ELSE left(NEW.content, 100)
     END,
     'message',
@@ -870,7 +871,7 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES
   ('avatars', 'avatars', true, 2097152, ARRAY['image/jpeg', 'image/png', 'image/webp']),
   ('product-images', 'product-images', true, 3145728, ARRAY['image/jpeg', 'image/png', 'image/webp']),
-  ('chat-media', 'chat-media', true, 15728640, ARRAY['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/mpeg', 'audio/ogg', 'audio/wav', 'video/webm', 'video/mp4'])
+  ('chat-media', 'chat-media', true, 15728640, NULL)
 ON CONFLICT (id) DO UPDATE SET
   public = true,
   file_size_limit = EXCLUDED.file_size_limit,

@@ -3,6 +3,8 @@ import {
   AlertCircle,
   ArrowLeft,
   Camera,
+  Download,
+  FileText,
   Image as ImageIcon,
   Loader2,
   MessageSquare,
@@ -24,6 +26,7 @@ import {
   fetchMessages,
   markConversationMessagesRead,
   sendMessage,
+  uploadChatDocument,
   uploadChatImage,
   uploadChatVideo,
   uploadChatVoice,
@@ -31,6 +34,7 @@ import {
 import { supabase } from '@/services/supabase';
 import type { ChatMessageItem, ConversationItem } from '@/types';
 import {
+  encodeChatFileMessage,
   encodeChatImageMessage,
   encodeChatVideoMessage,
   encodeChatVoiceMessage,
@@ -98,6 +102,7 @@ export function MessagesPage() {
   const attachRef = useRef<HTMLDivElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const docInputRef = useRef<HTMLInputElement | null>(null);
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
 
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -293,6 +298,36 @@ export function MessagesPage() {
       appendSentMessage(created);
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Could not send image.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleDocumentSelected = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setAttachOpen(false);
+    if (!file || !activeId || !user) return;
+
+    setErrMsg(null);
+    setSending(true);
+    try {
+      // If user picks a photo via document picker, compress & display as photo
+      if (file.type.startsWith('image/')) {
+        const publicUrl = await uploadChatImage(user.id, file);
+        const created = await sendMessage(activeId, user.id, encodeChatImageMessage(publicUrl));
+        appendSentMessage(created);
+      } else {
+        const uploaded = await uploadChatDocument(user.id, file);
+        const created = await sendMessage(
+          activeId,
+          user.id,
+          encodeChatFileMessage(uploaded.url, uploaded.fileName, uploaded.sizeBytes)
+        );
+        appendSentMessage(created);
+      }
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Could not send document.');
     } finally {
       setSending(false);
     }
@@ -680,6 +715,33 @@ export function MessagesPage() {
                           src={parsed.src}
                           className="max-h-64 w-full max-w-[16rem] rounded-xl bg-black"
                         />
+                      ) : parsed.kind === 'file' ? (
+                        <a
+                          href={parsed.src}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          download={parsed.fileName}
+                          className={cn(
+                            'flex items-center gap-2.5 rounded-xl px-2 py-1 transition-opacity hover:opacity-90',
+                            isMine ? 'text-white' : 'text-slate-800 dark:text-slate-100'
+                          )}
+                        >
+                          <div
+                            className={cn(
+                              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                              isMine ? 'bg-white/20' : 'bg-teal-500/15 text-teal-600 dark:text-teal-400'
+                            )}
+                          >
+                            <FileText className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-bold">{parsed.fileName}</p>
+                            <p className="text-[10px] opacity-80">
+                              {parsed.sizeLabel ? `${parsed.sizeLabel} · ` : ''}Tap to open
+                            </p>
+                          </div>
+                          <Download className="h-4 w-4 shrink-0 opacity-85" />
+                        </a>
                       ) : (
                         <p className="whitespace-pre-wrap break-words">{parsed.text}</p>
                       )}
@@ -796,6 +858,13 @@ export function MessagesPage() {
                   className="hidden"
                   onChange={handleImageFileSelected}
                 />
+                <input
+                  ref={docInputRef}
+                  type="file"
+                  accept=".pdf,.doc,.docx,.txt,.ppt,.pptx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*"
+                  className="hidden"
+                  onChange={handleDocumentSelected}
+                />
 
                 {isRecording ? (
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">
@@ -834,7 +903,7 @@ export function MessagesPage() {
                     </button>
 
                     {attachOpen && (
-                      <div className="absolute bottom-12 right-0 z-30 w-44 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-navy-700 dark:bg-navy-900">
+                      <div className="absolute bottom-12 right-0 z-30 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-navy-700 dark:bg-navy-900">
                         <button
                           type="button"
                           onClick={() => {
@@ -844,7 +913,7 @@ export function MessagesPage() {
                           className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
                         >
                           <ImageIcon className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                          <span>Gallery / File</span>
+                          <span>Photo (Gallery)</span>
                         </button>
                         <button
                           type="button"
@@ -856,6 +925,17 @@ export function MessagesPage() {
                         >
                           <Camera className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                           <span>Take Photo</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAttachOpen(false);
+                            docInputRef.current?.click();
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                        >
+                          <FileText className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                          <span>Document (PDF / Word)</span>
                         </button>
                       </div>
                     )}
