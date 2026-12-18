@@ -5,6 +5,8 @@ import {
   AtSign,
   BookOpen,
   Camera,
+  Check,
+  CheckCheck,
   CheckCircle2,
   Download,
   ExternalLink,
@@ -14,6 +16,7 @@ import {
   Loader2,
   MessageSquare,
   Mic,
+  Package,
   Paperclip,
   RotateCcw,
   Send,
@@ -22,7 +25,7 @@ import {
   Video,
   X,
 } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
@@ -31,6 +34,7 @@ import {
   deleteMessageForMe,
   fetchConversationsForUser,
   fetchMessages,
+  fetchProducts,
   markConversationMessagesRead,
   sendMessage,
   uploadChatDocument,
@@ -39,7 +43,7 @@ import {
   uploadChatVoice,
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
-import type { ChatMessageItem, ConversationItem, UserProfile } from '@/types';
+import type { ChatMessageItem, ConversationItem, ProductItem, UserProfile } from '@/types';
 import {
   encodeChatFileMessage,
   encodeChatImageMessage,
@@ -122,6 +126,8 @@ export function MessagesPage() {
   const [attachOpen, setAttachOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [viewedUser, setViewedUser] = useState<UserProfile | null>(null);
+  const [viewedUserProducts, setViewedUserProducts] = useState<ProductItem[]>([]);
+  const [loadingViewedProducts, setLoadingViewedProducts] = useState(false);
   const [docPreview, setDocPreview] = useState<{ src: string; fileName: string } | null>(null);
   const [savedDocIds, setSavedDocIds] = useState<Set<string>>(() => loadSavedDocIds(user?.id));
   const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
@@ -129,6 +135,25 @@ export function MessagesPage() {
   useEffect(() => {
     setSavedDocIds(loadSavedDocIds(user?.id));
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!viewedUser) {
+      setViewedUserProducts([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingViewedProducts(true);
+    void fetchProducts({ userId: viewedUser.id, limit: 40 })
+      .then((items) => {
+        if (!cancelled) setViewedUserProducts(items);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingViewedProducts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewedUser]);
 
   // Message delete modal state
   const [deleteTargetMsg, setDeleteTargetMsg] = useState<ChatMessageItem | null>(null);
@@ -240,11 +265,23 @@ export function MessagesPage() {
   useEffect(() => {
     if (!activeId || !user) return;
     let active = true;
+    const isChatVisible =
+      mobileShowChat || (typeof window !== 'undefined' && window.innerWidth >= 1024);
 
     const loadMsgs = async () => {
       const list = await fetchMessages(activeId, user.id);
       if (active) setMessages(list);
-      await markConversationMessagesRead(activeId, user.id);
+      if (isChatVisible) {
+        const hasUnreadIncoming = list.some((m) => m.sender_id !== user.id && !m.is_read);
+        if (hasUnreadIncoming) {
+          await markConversationMessagesRead(activeId, user.id);
+          if (active) {
+            setConversations((prev) =>
+              prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c))
+            );
+          }
+        }
+      }
     };
     void loadMsgs();
 
@@ -265,15 +302,19 @@ export function MessagesPage() {
               if (!active) return;
               if (payload.eventType === 'INSERT' && payload.new) {
                 const incoming = payload.new as ChatMessageItem;
+                void loadConversations();
                 if (incoming.conversation_id !== activeId) return;
                 setMessages((prev) =>
                   prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
                 );
-                if (incoming.sender_id !== user.id) {
-                  void markConversationMessagesRead(activeId, user.id);
+                if (incoming.sender_id !== user.id && isChatVisible) {
+                  void markConversationMessagesRead(activeId, user.id).then(() => {
+                    if (active) void loadConversations();
+                  });
                 }
               } else if (payload.eventType === 'UPDATE' && payload.new) {
                 const updated = payload.new as ChatMessageItem;
+                void loadConversations();
                 if (updated.conversation_id !== activeId) return;
                 if (Array.isArray(updated.deleted_for) && updated.deleted_for.includes(user.id)) {
                   setMessages((prev) => prev.filter((m) => m.id !== updated.id));
@@ -282,6 +323,7 @@ export function MessagesPage() {
                 }
               } else if (payload.eventType === 'DELETE' && payload.old) {
                 const removed = payload.old as { id?: string };
+                void loadConversations();
                 if (removed.id) {
                   setMessages((prev) => prev.filter((m) => m.id !== removed.id));
                 }
@@ -294,13 +336,16 @@ export function MessagesPage() {
       console.warn('Chat realtime subscription skipped:', err);
     }
 
-    const poll = window.setInterval(() => void loadMsgs(), 4000);
+    const poll = window.setInterval(() => {
+      void loadMsgs();
+      void loadConversations();
+    }, 4000);
     return () => {
       active = false;
       window.clearInterval(poll);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
-  }, [activeId, user]);
+  }, [activeId, user, mobileShowChat, loadConversations]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -308,6 +353,7 @@ export function MessagesPage() {
 
   const appendSentMessage = (created: ChatMessageItem) => {
     setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+    void loadConversations();
   };
 
   const handleSendText = async (e: FormEvent) => {
@@ -702,7 +748,7 @@ export function MessagesPage() {
                       {conv.other_user?.full_name ?? 'Student'}
                     </p>
                     {conv.unread_count > 0 && (
-                      <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="shrink-0 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
                         {conv.unread_count}
                       </span>
                     )}
@@ -951,20 +997,33 @@ export function MessagesPage() {
                       )}
                     </div>
 
-                    {/* Message timestamp + Red Delete Trash icon */}
-                    <div className="flex items-center gap-2 px-1 text-[10px] text-slate-400">
+                    {/* Message timestamp + Telegram-style 1/2 check receipts + Red Delete Trash icon */}
+                    <div className="flex items-center gap-1.5 px-1 text-[10px] text-slate-400">
                       <span>
                         {new Date(msg.created_at).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}
                       </span>
+                      {isMine && (
+                        <span
+                          title={msg.is_read ? 'Seen' : 'Sent'}
+                          aria-label={msg.is_read ? 'Seen' : 'Sent'}
+                          className="inline-flex items-center"
+                        >
+                          {msg.is_read ? (
+                            <CheckCheck className="h-3.5 w-3.5 text-sky-400" />
+                          ) : (
+                            <Check className="h-3.5 w-3.5 text-slate-400" />
+                          )}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTargetMsg(msg)}
                         aria-label="Delete message"
                         title="Delete message"
-                        className="inline-flex items-center gap-0.5 text-rose-500 transition-colors hover:text-rose-600 dark:text-rose-400"
+                        className="ml-0.5 inline-flex items-center gap-0.5 text-rose-500 transition-colors hover:text-rose-600 dark:text-rose-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1291,7 +1350,7 @@ export function MessagesPage() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="uni-card relative w-full max-w-md overflow-hidden shadow-2xl"
+            className="uni-card relative max-h-[90vh] w-full max-w-md overflow-y-auto shadow-2xl"
           >
             <button
               type="button"
@@ -1320,7 +1379,7 @@ export function MessagesPage() {
               )}
             </div>
 
-            {/* Public Profile Info Only (Name, Username, Department, Bio — email & phone hidden for privacy) */}
+            {/* Public Profile Info + Uploaded Listings (email & phone hidden for privacy) */}
             <div className="space-y-3 p-5">
               <div>
                 <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
@@ -1359,6 +1418,70 @@ export function MessagesPage() {
                   </p>
                 </div>
               )}
+
+              {/* Seller's Uploaded Items */}
+              <div className="border-t border-slate-200/80 pt-3 dark:border-navy-700/70">
+                <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <Package className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                  <span>
+                    Items for Sale ({loadingViewedProducts ? '...' : viewedUserProducts.length})
+                  </span>
+                </p>
+
+                {loadingViewedProducts ? (
+                  <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+                    <Loader2 className="h-4 w-4 animate-spin text-teal-500" />
+                    <span>Loading items...</span>
+                  </div>
+                ) : viewedUserProducts.length === 0 ? (
+                  <p className="mt-2 rounded-xl bg-slate-100/70 p-3 text-xs text-slate-500 dark:bg-navy-800/70 dark:text-slate-400">
+                    No active items listed right now.
+                  </p>
+                ) : (
+                  <div className="mt-2.5 space-y-2">
+                    {viewedUserProducts.map((item) => (
+                      <Link
+                        key={item.id}
+                        to={`/products/${item.id}`}
+                        onClick={() => setViewedUser(null)}
+                        className="uni-surface flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:border-teal-500"
+                      >
+                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-navy-900">
+                          {item.image_urls[0] ? (
+                            <img
+                              src={item.image_urls[0]}
+                              alt={item.title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-slate-400">
+                              <Package className="h-4 w-4" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                            {item.title}
+                          </p>
+                          <p className="mt-0.5 text-xs font-extrabold text-teal-600 dark:text-teal-400">
+                            {Number(item.price).toLocaleString()} {t('common.etb')}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase',
+                            item.status === 'sold'
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          )}
+                        >
+                          {item.status === 'sold' ? 'Sold' : 'Available'}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </div>

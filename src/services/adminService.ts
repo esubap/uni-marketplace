@@ -12,7 +12,8 @@ import type {
   UserProfile,
   UserRole,
 } from '@/types';
-import { normalizeCategory } from '@/utils/category';
+import { sortCategoriesWithOtherLast } from '@/utils/category';
+import { isSuperAdminEmail } from '@/utils/profile';
 
 function requireClient() {
   if (!supabase) {
@@ -30,12 +31,48 @@ export async function adminFetchAllUsers(): Promise<UserProfile[]> {
   return (data ?? []) as UserProfile[];
 }
 
+async function assertCanManageTargetUser(
+  targetUserId: string,
+  nextRole?: UserRole
+): Promise<void> {
+  const client = requireClient();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error('Please sign in first.');
+
+  const { data: rows } = await client
+    .from('profiles')
+    .select('id, email, role')
+    .in('id', [user.id, targetUserId]);
+
+  const actor = (rows ?? []).find((r) => r.id === user.id);
+  const target = (rows ?? []).find((r) => r.id === targetUserId);
+  const actorIsSuperAdmin = isSuperAdminEmail(actor?.email ?? user.email);
+
+  if (actor?.role !== 'admin') {
+    throw new Error('Only administrators can manage user accounts.');
+  }
+  if (isSuperAdminEmail(target?.email)) {
+    throw new Error('The Super Admin account is protected and cannot be modified or deleted.');
+  }
+  if (!actorIsSuperAdmin) {
+    if (target?.role === 'admin') {
+      throw new Error('Only the Super Admin can modify or remove another Admin account.');
+    }
+    if (nextRole === 'admin') {
+      throw new Error('Only the Super Admin can promote an account to Admin.');
+    }
+  }
+}
+
 export async function adminUpdateUserRoleStatus(
   targetUserId: string,
   role: UserRole,
   status: AccountStatus
 ): Promise<void> {
   const client = requireClient();
+  await assertCanManageTargetUser(targetUserId, role);
   const { error } = await client.rpc('admin_update_user', {
     p_target_id: targetUserId,
     p_role: role,
@@ -158,6 +195,7 @@ export async function adminUpdateSiteSettings(
 
 export async function adminDeleteUser(targetUserId: string): Promise<void> {
   const client = requireClient();
+  await assertCanManageTargetUser(targetUserId);
   const { error } = await client.rpc('admin_delete_user', {
     p_target_id: targetUserId,
   });
@@ -170,7 +208,7 @@ export async function adminFetchAllCategories(): Promise<CategoryItem[]> {
     .from('categories')
     .select('*')
     .order('id', { ascending: true });
-  return ((data ?? []) as CategoryItem[]).map(normalizeCategory);
+  return sortCategoriesWithOtherLast((data ?? []) as CategoryItem[]);
 }
 
 export async function adminCreateCategory(payload: {

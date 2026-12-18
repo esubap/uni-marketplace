@@ -53,6 +53,7 @@ import type {
   UserRole,
 } from '@/types';
 import { cn } from '@/utils/cn';
+import { isSuperAdminEmail } from '@/utils/profile';
 
 type Tab =
   | 'overview'
@@ -67,6 +68,8 @@ type Tab =
 export function AdminPage() {
   const { t } = useTranslation();
   const { user, profile } = useAuth();
+  const isAdmin = profile?.role === 'admin';
+  const isSuperAdmin = isSuperAdminEmail(profile?.email ?? user?.email);
 
   const [tab, setTab] = useState<Tab>('overview');
   const [loading, setLoading] = useState(true);
@@ -209,15 +212,17 @@ export function AdminPage() {
 
   const tabs: Array<{ key: Tab; label: string }> = [
     { key: 'overview', label: t('admin.tabs.overview') },
-    { key: 'users', label: `${t('admin.tabs.users')} (${users.length})` },
+    ...(isAdmin ? [{ key: 'users' as const, label: `${t('admin.tabs.users')} (${users.length})` }] : []),
     { key: 'products', label: `${t('admin.tabs.products')} (${products.length})` },
-    { key: 'categories', label: `${t('admin.tabs.categories')} (${categories.length})` },
+    ...(isAdmin
+      ? [{ key: 'categories' as const, label: `${t('admin.tabs.categories')} (${categories.length})` }]
+      : []),
     { key: 'requests', label: `${t('admin.tabs.requests')} (${requests.length})` },
     {
       key: 'reports',
       label: `${t('admin.tabs.reports')} (${reports.filter((r) => r.status === 'pending').length})`,
     },
-    { key: 'announcements', label: t('admin.tabs.announcements') },
+    ...(isAdmin ? [{ key: 'announcements' as const, label: t('admin.tabs.announcements') }] : []),
     { key: 'logs', label: t('admin.tabs.logs') },
   ];
 
@@ -274,12 +279,20 @@ export function AdminPage() {
           {tab === 'overview' && (
             <div className="space-y-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-                <button type="button" onClick={() => setTab('users')} className="uni-card p-5 text-left hover:-translate-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => isAdmin && setTab('users')}
+                  className={cn('uni-card p-5 text-left', isAdmin ? 'hover:-translate-y-0.5' : 'cursor-default')}
+                >
                   <Users className="h-6 w-6 text-teal-600" />
                   <p className="mt-3 text-2xl font-extrabold">{users.length}</p>
                   <p className="text-xs font-bold text-slate-500">Registered Users</p>
                 </button>
-                <button type="button" onClick={() => setTab('users')} className="uni-card p-5 text-left hover:-translate-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => isAdmin && setTab('users')}
+                  className={cn('uni-card p-5 text-left', isAdmin ? 'hover:-translate-y-0.5' : 'cursor-default')}
+                >
                   <ShieldCheck className="h-6 w-6 text-emerald-600" />
                   <p className="mt-3 text-2xl font-extrabold">
                     {users.filter((u) => u.status === 'active').length}
@@ -307,20 +320,32 @@ export function AdminPage() {
 
               <div className="uni-card flex flex-wrap items-center justify-between gap-4 p-5">
                 <div>
-                  <h2 className="text-base font-extrabold">Full Administrator Control</h2>
+                  <h2 className="text-base font-extrabold">
+                    {isSuperAdmin
+                      ? 'Super Admin Full Control'
+                      : isAdmin
+                        ? 'Administrator Control'
+                        : 'Moderator Workspace'}
+                  </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-300">
-                    Manage user roles & bans, permanently remove accounts, approve/edit/delete listings, add item categories, review campus purchase offers, and update site security.
+                    {isAdmin
+                      ? 'Manage student and moderator accounts, approve/edit/delete listings, add item categories, review campus purchase offers, and publish announcements.'
+                      : 'Review and moderate product listings, purchase requests, and user reports. Only Admins manage users, categories, and announcements.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setTab('users')} className="uni-btn-secondary text-xs">
-                    <Users className="h-4 w-4 text-teal-600" />
-                    <span>Control Users</span>
-                  </button>
-                  <button type="button" onClick={() => setTab('categories')} className="uni-btn-secondary text-xs">
-                    <FolderTree className="h-4 w-4 text-blue-600" />
-                    <span>Item Types</span>
-                  </button>
+                  {isAdmin && (
+                    <>
+                      <button type="button" onClick={() => setTab('users')} className="uni-btn-secondary text-xs">
+                        <Users className="h-4 w-4 text-teal-600" />
+                        <span>Control Users</span>
+                      </button>
+                      <button type="button" onClick={() => setTab('categories')} className="uni-btn-secondary text-xs">
+                        <FolderTree className="h-4 w-4 text-blue-600" />
+                        <span>Item Types</span>
+                      </button>
+                    </>
+                  )}
                   <Link to="/sell" className="uni-btn-primary text-xs">
                     <PlusCircle className="h-4 w-4" />
                     <span>Add Item</span>
@@ -330,8 +355,8 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* ALL USERS (FULL CONTROL: Roles, Suspend/Ban, Permanent Delete) */}
-          {tab === 'users' && (
+          {/* ALL USERS (Admin Control: Super Admin > Admin > Moderator > Student) */}
+          {tab === 'users' && isAdmin && (
             <div className="uni-card space-y-4 p-5">
               <div className="relative max-w-md">
                 <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -347,6 +372,10 @@ export function AdminPage() {
               <div className="space-y-3">
                 {filteredUsers.map((u) => {
                   const isSelf = u.id === profile?.id || u.id === user?.id;
+                  const targetIsSuperAdmin = isSuperAdminEmail(u.email);
+                  const targetIsAdmin = u.role === 'admin';
+                  const canManageTarget =
+                    !isSelf && !targetIsSuperAdmin && (isSuperAdmin || !targetIsAdmin);
                   return (
                     <div
                       key={u.id}
@@ -361,9 +390,15 @@ export function AdminPage() {
                           )}
                         </div>
                         <div className="min-w-0 space-y-0.5">
-                          <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                            {u.full_name} <span className="text-teal-600 dark:text-teal-400">@{u.username}</span>{' '}
-                            {isSelf ? '(You)' : ''}
+                          <p className="flex flex-wrap items-center gap-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
+                            <span className="truncate">{u.full_name}</span>
+                            <span className="text-teal-600 dark:text-teal-400">@{u.username}</span>
+                            {isSelf && <span className="text-xs text-slate-400">(You)</span>}
+                            {targetIsSuperAdmin && (
+                              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-400">
+                                Super Admin
+                              </span>
+                            )}
                           </p>
                           <p className="truncate text-slate-600 dark:text-slate-300">
                             {u.email} · {u.phone || 'No phone'}
@@ -376,7 +411,7 @@ export function AdminPage() {
 
                       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
                         <select
-                          disabled={isSelf || busy}
+                          disabled={!canManageTarget || busy}
                           value={u.role}
                           onChange={(e) =>
                             void adminUpdateUserRoleStatus(u.id, e.target.value as UserRole, u.status)
@@ -384,15 +419,17 @@ export function AdminPage() {
                               .then(() => setFeedback(`Updated @${u.username}'s role.`))
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 dark:border-navy-700 dark:bg-navy-900 dark:text-white sm:w-auto"
+                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-navy-700 dark:bg-navy-900 dark:text-white sm:w-auto"
                         >
                           <option value="student">Student</option>
                           <option value="moderator">Moderator</option>
-                          <option value="admin">Admin</option>
+                          {(isSuperAdmin || u.role === 'admin') && (
+                            <option value="admin">Admin</option>
+                          )}
                         </select>
 
                         <select
-                          disabled={isSelf || busy}
+                          disabled={!canManageTarget || busy}
                           value={u.status}
                           onChange={(e) =>
                             void adminUpdateUserRoleStatus(u.id, u.role, e.target.value as AccountStatus)
@@ -401,7 +438,7 @@ export function AdminPage() {
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
                           className={cn(
-                            'w-full rounded-xl border px-3 py-2 text-xs font-bold sm:w-auto',
+                            'w-full rounded-xl border px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto',
                             u.status === 'banned'
                               ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-navy-900 dark:text-rose-300'
                               : u.status === 'suspended'
@@ -414,7 +451,7 @@ export function AdminPage() {
                           <option value="banned">Banned</option>
                         </select>
 
-                        {!isSelf && (
+                        {canManageTarget ? (
                           <button
                             type="button"
                             disabled={busy}
@@ -424,7 +461,11 @@ export function AdminPage() {
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Delete User</span>
                           </button>
-                        )}
+                        ) : targetIsSuperAdmin ? (
+                          <span className="col-span-2 inline-flex items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-extrabold text-amber-500 sm:col-span-1">
+                            Protected
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   );
@@ -680,20 +721,28 @@ export function AdminPage() {
                             <span>Hide Listing</span>
                           </button>
                         )}
-                        {rep.reported_user_id && rep.reported_user_id !== user.id && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void adminUpdateUserRoleStatus(rep.reported_user_id!, 'student', 'banned')
-                                .then(() => adminUpdateReportStatus(rep.id, 'resolved', 'User banned', user.id))
-                                .then(loadAll)
-                            }
-                            className="uni-btn-secondary px-3 py-1.5 text-xs text-rose-700"
-                          >
-                            <Ban className="h-3.5 w-3.5" />
-                            <span>Ban Seller</span>
-                          </button>
-                        )}
+                        {isAdmin &&
+                          rep.reported_user_id &&
+                          rep.reported_user_id !== user.id &&
+                          !isSuperAdminEmail(
+                            users.find((u) => u.id === rep.reported_user_id)?.email
+                          ) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void adminUpdateUserRoleStatus(rep.reported_user_id!, 'student', 'banned')
+                                  .then(() => adminUpdateReportStatus(rep.id, 'resolved', 'User banned', user.id))
+                                  .then(loadAll)
+                                  .catch((err) =>
+                                    setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'))
+                                  )
+                              }
+                              className="uni-btn-secondary px-3 py-1.5 text-xs text-rose-700"
+                            >
+                              <Ban className="h-3.5 w-3.5" />
+                              <span>Ban Seller</span>
+                            </button>
+                          )}
                         <button
                           type="button"
                           onClick={() =>

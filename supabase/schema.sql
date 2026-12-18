@@ -99,6 +99,22 @@ AS $$
   );
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = auth.uid()
+      AND role = 'admin'
+      AND status = 'active'
+      AND lower(email) = 'sesuba21@gmail.com'
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION public.is_staff()
 RETURNS boolean
 LANGUAGE sql
@@ -566,7 +582,7 @@ CREATE TABLE IF NOT EXISTS public.admin_logs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Admin Control RPCs
+-- Admin Control RPCs (Super Admin > Admin > Moderator > Student)
 CREATE OR REPLACE FUNCTION public.admin_update_user(
   p_target_id uuid,
   p_role text,
@@ -577,12 +593,32 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_target_email text;
+  v_target_role text;
 BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Administrator access required.';
   END IF;
   IF p_target_id = auth.uid() THEN
     RAISE EXCEPTION 'Cannot modify your own admin role or status.';
+  END IF;
+
+  SELECT email, role INTO v_target_email, v_target_role
+  FROM public.profiles
+  WHERE id = p_target_id;
+
+  IF lower(coalesce(v_target_email, '')) = 'sesuba21@gmail.com' THEN
+    RAISE EXCEPTION 'The Super Admin account is permanently protected.';
+  END IF;
+
+  IF NOT public.is_super_admin() THEN
+    IF v_target_role = 'admin' THEN
+      RAISE EXCEPTION 'Only the Super Admin can modify another Admin account.';
+    END IF;
+    IF p_role = 'admin' THEN
+      RAISE EXCEPTION 'Only the Super Admin can assign the Admin role.';
+    END IF;
   END IF;
 
   PERFORM set_config('app.admin_override', 'true', true);
@@ -607,6 +643,7 @@ SET search_path = public, auth
 AS $$
 DECLARE
   v_email text;
+  v_role text;
 BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Administrator access required.';
@@ -615,7 +652,15 @@ BEGIN
     RAISE EXCEPTION 'Cannot delete your own administrator account.';
   END IF;
 
-  SELECT email INTO v_email FROM public.profiles WHERE id = p_target_id;
+  SELECT email, role INTO v_email, v_role FROM public.profiles WHERE id = p_target_id;
+
+  IF lower(coalesce(v_email, '')) = 'sesuba21@gmail.com' THEN
+    RAISE EXCEPTION 'The Super Admin account is permanently protected and cannot be deleted.';
+  END IF;
+
+  IF NOT public.is_super_admin() AND v_role = 'admin' THEN
+    RAISE EXCEPTION 'Only the Super Admin can delete another Admin account.';
+  END IF;
 
   INSERT INTO public.admin_logs (actor_id, action, target_user_id, description)
   VALUES (
@@ -660,8 +705,22 @@ CREATE POLICY "Users insert own profile"
 DROP POLICY IF EXISTS "Users update own profile" ON public.profiles;
 CREATE POLICY "Users update own profile"
   ON public.profiles FOR UPDATE TO authenticated
-  USING (auth.uid() = id OR public.is_admin())
-  WITH CHECK (auth.uid() = id OR public.is_admin());
+  USING (
+    auth.uid() = id
+    OR (
+      public.is_admin()
+      AND lower(email) <> 'sesuba21@gmail.com'
+      AND (public.is_super_admin() OR role <> 'admin')
+    )
+  )
+  WITH CHECK (
+    auth.uid() = id
+    OR (
+      public.is_admin()
+      AND lower(email) <> 'sesuba21@gmail.com'
+      AND (public.is_super_admin() OR role <> 'admin')
+    )
+  );
 
 -- Categories policies
 DROP POLICY IF EXISTS "Public view categories" ON public.categories;
@@ -841,10 +900,11 @@ CREATE POLICY "Public view active announcements"
   USING (is_active = true OR public.is_staff());
 
 DROP POLICY IF EXISTS "Staff manage announcements" ON public.announcements;
-CREATE POLICY "Staff manage announcements"
+DROP POLICY IF EXISTS "Admin manage announcements" ON public.announcements;
+CREATE POLICY "Admin manage announcements"
   ON public.announcements FOR ALL TO authenticated
-  USING (public.is_staff())
-  WITH CHECK (public.is_staff());
+  USING (public.is_admin())
+  WITH CHECK (public.is_admin());
 
 DROP POLICY IF EXISTS "Public view settings" ON public.site_settings;
 CREATE POLICY "Public view settings"

@@ -19,6 +19,25 @@ export function normalizeCategory(cat: CategoryItem): CategoryItem {
   return cat;
 }
 
+export function isOtherCategory(cat: CategoryItem): boolean {
+  const slug = cat.slug.trim().toLowerCase();
+  const nameEn = cat.name_en.trim().toLowerCase();
+  return slug === 'other' || slug === 'lab-gear' || nameEn === 'other';
+}
+
+/**
+ * Keeps newly added categories (like Food) above "Other", so "Other" always stays last.
+ */
+export function sortCategoriesWithOtherLast(categories: CategoryItem[]): CategoryItem[] {
+  const normalized = categories.map(normalizeCategory);
+  return [...normalized].sort((a, b) => {
+    const aOther = isOtherCategory(a);
+    const bOther = isOtherCategory(b);
+    if (aOther !== bOther) return aOther ? 1 : -1;
+    return a.id - b.id;
+  });
+}
+
 export function getLocalizedCategoryName(
   cat: CategoryItem | null | undefined,
   lang: string

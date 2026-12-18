@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ClipboardList,
-  Heart,
-  MessageSquare,
-  Package,
-  PlusCircle,
-  Settings,
-  ShieldCheck,
-  User,
-} from 'lucide-react';
+import { ClipboardList, Heart, Package, ShieldCheck } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
@@ -72,30 +63,14 @@ export function DashboardPage() {
         </Link>
       </div>
 
-      <div className="uni-card grid grid-cols-2 gap-3 p-5 sm:grid-cols-3">
-        <Link to="/sell" className="uni-btn-primary text-xs">
-          <PlusCircle className="h-4 w-4" />
-          <span>{t('nav.sell')}</span>
-        </Link>
-        <Link to="/messages" className="uni-btn-secondary text-xs">
-          <MessageSquare className="h-4 w-4" />
-          <span>{t('nav.messages')}</span>
-        </Link>
-        <Link to="/profile" className="uni-btn-secondary text-xs">
-          <User className="h-4 w-4" />
-          <span>{t('nav.profile')}</span>
-        </Link>
-        <Link to="/settings" className="uni-btn-secondary text-xs">
-          <Settings className="h-4 w-4" />
-          <span>{t('nav.settings')}</span>
-        </Link>
-        {isStaff && (
-          <Link to="/admin" className="uni-btn-admin col-span-2 sm:col-span-2">
+      {isStaff && (
+        <div className="uni-card p-5">
+          <Link to="/admin" className="uni-btn-admin w-full">
             <ShieldCheck className="h-5 w-5" />
             <span>{t('nav.admin')}</span>
           </Link>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

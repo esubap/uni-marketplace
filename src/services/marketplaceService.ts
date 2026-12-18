@@ -13,7 +13,7 @@ import type {
   UserProfile,
 } from '@/types';
 import { blobToDataUrl } from '@/utils/chatMedia';
-import { normalizeCategory } from '@/utils/category';
+import { sortCategoriesWithOtherLast } from '@/utils/category';
 import { compressImageToWebp, validateImageFile } from '@/utils/image';
 
 function requireClient() {
@@ -30,7 +30,7 @@ export async function fetchCategories(): Promise<CategoryItem[]> {
     .select('*')
     .eq('status', 'active')
     .order('id', { ascending: true });
-  return ((data ?? []) as CategoryItem[]).map(normalizeCategory);
+  return sortCategoriesWithOtherLast((data ?? []) as CategoryItem[]);
 }
 
 export async function fetchSiteSettings(): Promise<Record<string, string>> {
@@ -482,17 +482,25 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
     convData as Array<
       ConversationItem & { buyer?: UserProfile | null; seller?: UserProfile | null }
     >
-  ).map((c) => {
-    const convMsgs = msgs.filter((m) => m.conversation_id === c.id);
-    const otherUser = c.buyer_id === userId ? c.seller ?? null : c.buyer ?? null;
-    const unread = convMsgs.filter((m) => m.sender_id !== userId && !m.is_read).length;
-    return {
-      ...c,
-      other_user: otherUser,
-      last_message: convMsgs[0] ?? null,
-      unread_count: unread,
-    };
-  });
+  )
+    .map((c) => {
+      const convMsgs = msgs
+        .filter((m) => m.conversation_id === c.id)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+      const otherUser = c.buyer_id === userId ? c.seller ?? null : c.buyer ?? null;
+      const unread = convMsgs.filter((m) => m.sender_id !== userId && !m.is_read).length;
+      return {
+        ...c,
+        other_user: otherUser,
+        last_message: convMsgs[0] ?? null,
+        unread_count: unread,
+      };
+    })
+    .sort((a, b) => {
+      const aTime = a.last_message?.created_at ?? a.updated_at;
+      const bTime = b.last_message?.created_at ?? b.updated_at;
+      return bTime.localeCompare(aTime);
+    });
 }
 
 export async function fetchMessages(
