@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   ArrowLeft,
   AtSign,
   BookOpen,
@@ -174,6 +175,10 @@ export function MessagesPage() {
   const [stagedMedia, setStagedMedia] = useState<StagedRecording | null>(null);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const scrollBoxRef = useRef<HTMLDivElement | null>(null);
+  const initializedConvScrollRef = useRef<string | null>(null);
+  const shouldScrollOnOwnSendRef = useRef(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const attachRef = useRef<HTMLDivElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -270,26 +275,29 @@ export function MessagesPage() {
     }
   }, [initialConvId]);
 
+  const markActiveRead = useCallback(async () => {
+    if (!activeId || !user) return;
+    await markConversationMessagesRead(activeId, user.id);
+    setMessages((prev) =>
+      prev.map((m) => (m.sender_id !== user.id && !m.is_read ? { ...m, is_read: true } : m))
+    );
+    setConversations((prev) =>
+      prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c))
+    );
+  }, [activeId, user]);
+
+  useEffect(() => {
+    initializedConvScrollRef.current = null;
+    setShowScrollDown(false);
+  }, [activeId, mobileShowChat]);
+
   useEffect(() => {
     if (!activeId || !user) return;
     let active = true;
-    const isChatVisible =
-      mobileShowChat || (typeof window !== 'undefined' && window.innerWidth >= 1024);
 
     const loadMsgs = async () => {
       const list = await fetchMessages(activeId, user.id);
       if (active) setMessages(list);
-      if (isChatVisible) {
-        const hasUnreadIncoming = list.some((m) => m.sender_id !== user.id && !m.is_read);
-        if (hasUnreadIncoming) {
-          await markConversationMessagesRead(activeId, user.id);
-          if (active) {
-            setConversations((prev) =>
-              prev.map((c) => (c.id === activeId ? { ...c, unread_count: 0 } : c))
-            );
-          }
-        }
-      }
     };
     void loadMsgs();
 
@@ -315,11 +323,6 @@ export function MessagesPage() {
                 setMessages((prev) =>
                   prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
                 );
-                if (incoming.sender_id !== user.id && isChatVisible) {
-                  void markConversationMessagesRead(activeId, user.id).then(() => {
-                    if (active) void loadConversations();
-                  });
-                }
               } else if (payload.eventType === 'UPDATE' && payload.new) {
                 const updated = payload.new as ChatMessageItem;
                 void loadConversations();
@@ -353,13 +356,74 @@ export function MessagesPage() {
       window.clearInterval(poll);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
-  }, [activeId, user, mobileShowChat, loadConversations]);
+  }, [activeId, user, loadConversations]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, stagedMedia]);
+    const el = scrollBoxRef.current;
+    if (!el || !activeId || !user) return;
+    const isChatVisible =
+      mobileShowChat || (typeof window !== 'undefined' && window.innerWidth >= 1024);
+    if (!isChatVisible) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const targetKey = `${activeId}:${mobileShowChat ? 1 : 0}`;
+      const hasUnreadIncoming = messages.some((m) => m.sender_id !== user.id && !m.is_read);
+
+      if (initializedConvScrollRef.current !== targetKey && messages.length > 0) {
+        initializedConvScrollRef.current = targetKey;
+        const overflows = el.scrollHeight - el.clientHeight > 24;
+        if (hasUnreadIncoming && overflows) {
+          // Leave unread messages just below the fold so user must scroll down to read them
+          el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 120);
+        } else {
+          el.scrollTop = el.scrollHeight;
+        }
+      } else if (shouldScrollOnOwnSendRef.current) {
+        shouldScrollOnOwnSendRef.current = false;
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      }
+
+      const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+      setShowScrollDown(!atBottom);
+      if (atBottom && hasUnreadIncoming) {
+        void markActiveRead();
+      }
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [messages, activeId, mobileShowChat, user, markActiveRead]);
+
+  useEffect(() => {
+    if (stagedMedia) {
+      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [stagedMedia]);
+
+  const handleMessagesScroll = () => {
+    const el = scrollBoxRef.current;
+    if (!el || !user) return;
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight <= 24;
+    setShowScrollDown(!atBottom);
+    if (atBottom && messages.some((m) => m.sender_id !== user.id && !m.is_read)) {
+      void markActiveRead();
+    }
+  };
+
+  const scrollToBottomAndMarkRead = () => {
+    const el = scrollBoxRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+    setShowScrollDown(false);
+    if (user && messages.some((m) => m.sender_id !== user.id && !m.is_read)) {
+      void markActiveRead();
+    }
+  };
 
   const appendSentMessage = (created: ChatMessageItem) => {
+    shouldScrollOnOwnSendRef.current = true;
     setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
     void loadConversations();
   };
@@ -842,8 +906,13 @@ export function MessagesPage() {
               )}
             </div>
 
-            {/* Messages Scroll Area */}
-            <div className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
+            {/* Messages Scroll Area + Floating Scroll-to-End Arrow */}
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              <div
+                ref={scrollBoxRef}
+                onScroll={handleMessagesScroll}
+                className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:p-4"
+              >
               {messages.map((msg) => {
                 const isMine = msg.sender_id === user?.id;
                 const parsed = parseChatMessage(msg.content);
@@ -1040,6 +1109,25 @@ export function MessagesPage() {
                 );
               })}
               <div ref={endRef} />
+              </div>
+              {showScrollDown && (
+                <button
+                  type="button"
+                  onClick={scrollToBottomAndMarkRead}
+                  aria-label="Go to latest message"
+                  title="Go to latest message"
+                  className="absolute bottom-3 right-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg backdrop-blur-xs transition-transform hover:scale-105 hover:bg-teal-50 dark:border-navy-600 dark:bg-navy-800/95 dark:text-slate-100 dark:hover:bg-navy-700"
+                >
+                  <ArrowDown className="h-4 w-4" />
+                  {messages.filter((m) => m.sender_id !== user?.id && !m.is_read).length > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-extrabold text-white shadow-sm">
+                      {messages.filter((m) => m.sender_id !== user?.id && !m.is_read).length > 9
+                        ? '9+'
+                        : messages.filter((m) => m.sender_id !== user?.id && !m.is_read).length}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
             {/* Live Self-Camera Preview while Holding Video Record */}

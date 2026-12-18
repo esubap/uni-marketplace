@@ -575,12 +575,23 @@ export async function sendMessage(
 
 export async function markConversationMessagesRead(conversationId: string, userId: string) {
   if (!supabase) return;
-  await supabase
-    .from('messages')
-    .update({ is_read: true })
-    .eq('conversation_id', conversationId)
-    .neq('sender_id', userId)
-    .eq('is_read', false);
+  await Promise.all([
+    supabase
+      .from('messages')
+      .update({ is_read: true })
+      .eq('conversation_id', conversationId)
+      .neq('sender_id', userId)
+      .eq('is_read', false),
+    supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('user_id', userId)
+      .eq('is_read', false)
+      .eq('link', `/messages?conv=${conversationId}`),
+  ]);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('uni-notifications-updated'));
+  }
 }
 
 // Notifications & Reports

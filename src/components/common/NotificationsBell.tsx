@@ -61,14 +61,19 @@ export function NotificationsBell() {
           .on(
             'postgres_changes',
             {
-              event: 'INSERT',
+              event: '*',
               schema: 'public',
               table: 'notifications',
               filter: `user_id=eq.${user.id}`,
             },
             (payload) => {
-              if (payload.new && typeof payload.new === 'object' && 'id' in payload.new) {
-                setItems((prev) => [payload.new as NotificationItem, ...prev].slice(0, 25));
+              if (payload.eventType === 'INSERT' && payload.new && typeof payload.new === 'object' && 'id' in payload.new) {
+                setItems((prev) => {
+                  const incoming = payload.new as NotificationItem;
+                  return prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev].slice(0, 30);
+                });
+              } else {
+                void load();
               }
             }
           )
@@ -78,8 +83,11 @@ export function NotificationsBell() {
       console.warn('Notification realtime subscription skipped:', err);
     }
 
+    const onLocalSync = () => void load();
+    window.addEventListener('uni-notifications-updated', onLocalSync);
     const timer = window.setInterval(() => void load(), 10000);
     return () => {
+      window.removeEventListener('uni-notifications-updated', onLocalSync);
       window.clearInterval(timer);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
