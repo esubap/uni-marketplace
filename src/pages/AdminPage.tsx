@@ -52,6 +52,7 @@ import type {
   UserProfile,
   UserRole,
 } from '@/types';
+import { getLocalizedCategoryName } from '@/utils/category';
 import { cn } from '@/utils/cn';
 import { isSuperAdminEmail } from '@/utils/profile';
 
@@ -66,7 +67,7 @@ type Tab =
   | 'logs';
 
 export function AdminPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
   const isSuperAdmin = isSuperAdminEmail(profile?.email ?? user?.email);
@@ -85,9 +86,7 @@ export function AdminPage() {
   const [prodSearch, setProdSearch] = useState('');
   const [prodStatusFilter, setProdStatusFilter] = useState<string>('all');
 
-  const [catNameEn, setCatNameEn] = useState('');
-  const [catNameAm, setCatNameAm] = useState('');
-  const [catNameOm, setCatNameOm] = useState('');
+  const [catName, setCatName] = useState('');
 
   const [annTitle, setAnnTitle] = useState('');
   const [annBody, setAnnBody] = useState('');
@@ -170,22 +169,18 @@ export function AdminPage() {
 
   const handleAddCategory = async (e: FormEvent) => {
     e.preventDefault();
-    if (!catNameEn.trim()) return;
+    if (!catName.trim()) return;
     setErrorMsg(null);
     setFeedback(null);
     setBusy(true);
     try {
       await adminCreateCategory({
-        nameEn: catNameEn,
-        nameAm: catNameAm,
-        nameOm: catNameOm,
-        slug: catNameEn,
+        nameEn: catName,
+        slug: catName,
       });
-      setCatNameEn('');
-      setCatNameAm('');
-      setCatNameOm('');
+      setCatName('');
       await loadAll();
-      setFeedback('New item category created!');
+      setFeedback(t('admin.categories.created'));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
@@ -230,11 +225,15 @@ export function AdminPage() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex-1">
-          <PageBackHeader title={t('admin.title')} subtitle={t('admin.subtitle')} backTo="/" />
+          <PageBackHeader
+            title={isAdmin ? t('admin.title') : t('admin.moderatorTitle')}
+            subtitle={isAdmin ? t('admin.subtitle') : t('admin.moderatorSubtitle')}
+            backTo="/"
+          />
         </div>
         <Link to="/sell" className="uni-btn-primary text-xs">
           <PlusCircle className="h-4 w-4" />
-          <span>Post Product as Admin</span>
+          <span>{t('admin.postItem')}</span>
         </Link>
       </div>
 
@@ -528,8 +527,8 @@ export function AdminPage() {
                         </Link>
                         <p className="truncate text-slate-500 dark:text-slate-400">
                           @{p.seller?.username ?? p.seller?.full_name ?? 'seller'} ·{' '}
-                          {p.category?.name_en ?? 'Item'} · {p.location || 'Campus'} ·{' '}
-                          {Number(p.price).toLocaleString()} ETB
+                          {getLocalizedCategoryName(p.category, i18n.language) || 'Item'} · {p.location || 'Campus'} ·{' '}
+                          {Number(p.price).toLocaleString()} {t('common.etb')}
                         </p>
                       </div>
                     </div>
@@ -590,49 +589,32 @@ export function AdminPage() {
           )}
 
           {/* ITEM CATEGORIES / TYPES */}
-          {tab === 'categories' && (
+          {tab === 'categories' && isAdmin && (
             <div className="space-y-4">
               <form onSubmit={handleAddCategory} className="uni-card space-y-3 p-5">
-                <h2 className="text-sm font-extrabold">Add New Item Type / Category</h2>
-                <div className="grid gap-3 sm:grid-cols-3">
+                <h2 className="text-sm font-extrabold">{t('admin.categories.addTitle')}</h2>
+                <div className="flex flex-wrap items-center gap-3">
                   <input
                     type="text"
                     required
-                    value={catNameEn}
-                    onChange={(e) => setCatNameEn(e.target.value)}
-                    placeholder="Category Name (English) *"
-                    className="uni-input"
+                    value={catName}
+                    onChange={(e) => setCatName(e.target.value)}
+                    placeholder={t('admin.categories.namePlaceholder')}
+                    className="uni-input flex-1 min-w-[220px]"
                   />
-                  <input
-                    type="text"
-                    value={catNameAm}
-                    onChange={(e) => setCatNameAm(e.target.value)}
-                    placeholder="Amharic Name (optional)"
-                    className="uni-input"
-                  />
-                  <input
-                    type="text"
-                    value={catNameOm}
-                    onChange={(e) => setCatNameOm(e.target.value)}
-                    placeholder="Afaan Oromoo Name (optional)"
-                    className="uni-input"
-                  />
+                  <button type="submit" disabled={busy} className="uni-btn-primary text-xs">
+                    <PlusCircle className="h-4 w-4" />
+                    <span>{t('admin.categories.addBtn')}</span>
+                  </button>
                 </div>
-                <button type="submit" disabled={busy} className="uni-btn-primary text-xs">
-                  <PlusCircle className="h-4 w-4" />
-                  <span>Add Category</span>
-                </button>
               </form>
 
               <div className="uni-card space-y-2 p-5">
                 {categories.map((c) => (
                   <div key={c.id} className="uni-surface flex flex-wrap items-center justify-between gap-3 p-3.5 text-xs">
-                    <div>
-                      <p className="font-extrabold text-slate-900 dark:text-white">{c.name_en}</p>
-                      <p className="text-slate-500">
-                        {c.name_am} · {c.name_om} · slug: {c.slug}
-                      </p>
-                    </div>
+                    <p className="font-extrabold text-slate-900 dark:text-white">
+                      {getLocalizedCategoryName(c, i18n.language)}
+                    </p>
                     <button
                       type="button"
                       onClick={() =>
@@ -645,7 +627,9 @@ export function AdminPage() {
                           : 'bg-slate-200 text-slate-700 dark:bg-navy-800 dark:text-slate-300'
                       )}
                     >
-                      {c.status === 'active' ? 'Active (Click to Disable)' : 'Disabled (Click to Enable)'}
+                      {c.status === 'active'
+                        ? t('admin.categories.activeDisable')
+                        : t('admin.categories.disabledEnable')}
                     </button>
                   </div>
                 ))}

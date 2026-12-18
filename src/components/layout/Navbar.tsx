@@ -214,7 +214,7 @@ export function Navbar() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-amber-500/20 ring-1 ring-amber-300/50 transition-all hover:brightness-110"
                   >
                     <ShieldCheck className="h-4 w-4" />
-                    <span>{t('nav.admin')}</span>
+                    <span>{profile?.role === 'moderator' ? t('nav.moderator') : t('nav.admin')}</span>
                   </Link>
                 )}
                 <button
@@ -344,7 +344,7 @@ export function Navbar() {
                   className="uni-btn-admin col-span-2 w-full py-3 text-sm"
                 >
                   <ShieldCheck className="h-5 w-5" />
-                  <span>{t('nav.admin')}</span>
+                  <span>{profile?.role === 'moderator' ? t('nav.moderator') : t('nav.admin')}</span>
                 </Link>
               )}
             </div>

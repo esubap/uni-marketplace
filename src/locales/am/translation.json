@@ -20,6 +20,7 @@
     "profile": "መገለጫዬ",
     "settings": "ቅንብሮች",
     "admin": "የአስተዳዳሪ ፓነል",
+    "moderator": "የአስተባባሪ ፓነል",
     "howItWorks": "እንዴት ይሰራል",
     "safetyTips": "የደህንነት ምክሮች",
     "login": "ግባ",
@@ -209,6 +210,17 @@
   "admin": {
     "title": "የአስተዳዳሪ መቆጣጠሪያ ማዕከል",
     "subtitle": "በሁሉም ተማሪዎች፣ እቃዎች፣ ምድቦች፣ ሪፖርቶች እና ማስታወቂያዎች ላይ ሙሉ ቁጥጥር።",
+    "moderatorTitle": "የአስተባባሪ መቆጣጠሪያ ማዕከል",
+    "moderatorSubtitle": "የተማሪ እቃዎችን፣ የግዢ ጥያቄዎችን እና ሪፖርቶችን ይቆጣጠሩ።",
+    "postItem": "እቃ ይለጥፉ",
+    "categories": {
+      "addTitle": "አዲስ የእቃ ምድብ ያክሉ",
+      "namePlaceholder": "የምድብ ስም...",
+      "addBtn": "ምድብ ያክሉ",
+      "activeDisable": "ንቁ (ለማጥፋት ይንኩ)",
+      "disabledEnable": "ጠፍቷል (ለማብራት ይንኩ)",
+      "created": "አዲስ የእቃ ምድብ ተፈጥሯል!"
+    },
     "tabs": {
       "overview": "አጠቃላይ እይታ",
       "users": "ሁሉም ተጠቃሚዎች",

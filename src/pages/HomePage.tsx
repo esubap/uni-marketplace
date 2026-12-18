@@ -114,7 +114,7 @@ export function HomePage() {
                   {isStaff || user.email?.toLowerCase() === 'sesuba21@gmail.com' ? (
                     <Link to="/admin" className="uni-btn-admin w-full">
                       <ShieldCheck className="h-5 w-5" />
-                      <span>{t('nav.admin')}</span>
+                      <span>{profile?.role === 'moderator' ? t('nav.moderator') : t('nav.admin')}</span>
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   ) : (

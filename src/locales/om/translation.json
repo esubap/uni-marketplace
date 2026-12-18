@@ -20,6 +20,7 @@
     "profile": "Piroofaayilii Koo",
     "settings": "Qindaa'ina",
     "admin": "Bulchiinsa",
+    "moderator": "Paanaalii To'ataa",
     "howItWorks": "Akkamitti Hojjeta",
     "safetyTips": "Gorsa Nageenyaa",
     "login": "Seeni",
@@ -209,6 +210,17 @@
   "admin": {
     "title": "Wiirtuu To'annoo Bulchaa",
     "subtitle": "Barattoota, meeshaalee, gosa, gabaasaa fi beeksisa hunda irratti to'annoo guutuu.",
+    "moderatorTitle": "Wiirtuu To'annoo Modareetaraa",
+    "moderatorSubtitle": "Meeshaalee barattootaa, gaaffii bittaa fi gabaasawwan to'adhu.",
+    "postItem": "Meeshaa Maxxansi",
+    "categories": {
+      "addTitle": "Gosa Meeshaa Haaraa Dabali",
+      "namePlaceholder": "Maqaa gosa meeshaa...",
+      "addBtn": "Gosa Dabali",
+      "activeDisable": "Hojjechaa Jira (Cufuuf Tuqi)",
+      "disabledEnable": "Cufameera (Banuuf Tuqi)",
+      "created": "Gosti meeshaa haaraan uumameera!"
+    },
     "tabs": {
       "overview": "Waliigala",
       "users": "Fayyadamtoota Hunda",

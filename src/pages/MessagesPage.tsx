@@ -14,18 +14,20 @@ import {
   GraduationCap,
   Image as ImageIcon,
   Loader2,
+  MapPin,
   MessageSquare,
   Mic,
   Package,
   Paperclip,
   RotateCcw,
   Send,
+  Tag,
   Trash2,
   User,
   Video,
   X,
 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
@@ -52,8 +54,10 @@ import {
   formatChatPreview,
   parseChatMessage,
 } from '@/utils/chatMedia';
+import { getLocalizedCategoryName } from '@/utils/category';
 import { cn } from '@/utils/cn';
 import { hasMeaningfulBio } from '@/utils/profile';
+import { translateCondition } from '@/utils/translateText';
 
 type RecordMode = 'audio' | 'video';
 
@@ -107,7 +111,7 @@ function isPreviewableDocument(fileName: string): boolean {
 }
 
 export function MessagesPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const initialConvId = searchParams.get('conv');
@@ -126,6 +130,8 @@ export function MessagesPage() {
   const [attachOpen, setAttachOpen] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [viewedUser, setViewedUser] = useState<UserProfile | null>(null);
+  const [viewedProduct, setViewedProduct] = useState<ProductItem | null>(null);
+  const [viewedProductPhotoIdx, setViewedProductPhotoIdx] = useState(0);
   const [viewedUserProducts, setViewedUserProducts] = useState<ProductItem[]>([]);
   const [loadingViewedProducts, setLoadingViewedProducts] = useState(false);
   const [docPreview, setDocPreview] = useState<{ src: string; fileName: string } | null>(null);
@@ -137,6 +143,8 @@ export function MessagesPage() {
   }, [user?.id]);
 
   useEffect(() => {
+    setViewedProduct(null);
+    setViewedProductPhotoIdx(0);
     if (!viewedUser) {
       setViewedUserProducts([]);
       return;
@@ -1340,10 +1348,13 @@ export function MessagesPage() {
         </div>
       )}
 
-      {/* Expandable Rectangular User Profile Card (Name, Username, Department, Bio — NO email or phone) */}
+      {/* Expandable Rectangular User Profile Card + Inline Product Details (Never leaves Messages) */}
       {viewedUser && (
         <div
-          onClick={() => setViewedUser(null)}
+          onClick={() => {
+            setViewedProduct(null);
+            setViewedUser(null);
+          }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
         >
           <div
@@ -1354,135 +1365,279 @@ export function MessagesPage() {
           >
             <button
               type="button"
-              onClick={() => setViewedUser(null)}
+              onClick={() => {
+                setViewedProduct(null);
+                setViewedUser(null);
+              }}
               aria-label="Close profile"
-              className="absolute right-3 top-3 z-10 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/75"
+              className="absolute right-3 top-3 z-20 rounded-full bg-black/55 p-2 text-white transition-colors hover:bg-black/75"
             >
               <X className="h-4 w-4" />
             </button>
 
-            {/* Full Rectangular Profile Image */}
-            <div className="flex w-full items-center justify-center bg-slate-900">
-              {viewedUser.avatar_url ? (
-                <img
-                  src={viewedUser.avatar_url}
-                  alt={viewedUser.full_name}
-                  className="max-h-80 w-full object-contain"
-                />
-              ) : (
-                <div className="flex h-52 w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-teal-600 via-cyan-600 to-blue-600 text-white">
-                  <User className="h-12 w-12 opacity-90" />
-                  <span className="text-3xl font-extrabold">
-                    {(viewedUser.full_name?.[0] ?? 'S').toUpperCase()}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Public Profile Info + Uploaded Listings (email & phone hidden for privacy) */}
-            <div className="space-y-3 p-5">
+            {viewedProduct ? (
               <div>
-                <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                  {viewedUser.full_name}
-                </h3>
-                <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
-                  <AtSign className="h-3.5 w-3.5" />
-                  <span>{viewedUser.username}</span>
-                </p>
-              </div>
-
-              {(viewedUser.department || viewedUser.year_of_study) && (
-                <div className="uni-surface flex flex-wrap items-center gap-3 rounded-xl p-3 text-xs">
-                  {viewedUser.department && (
-                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
-                      <BookOpen className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                      <span>{viewedUser.department}</span>
-                    </span>
-                  )}
-                  {viewedUser.year_of_study && (
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
-                      <GraduationCap className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                      <span>{viewedUser.year_of_study}</span>
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {hasMeaningfulBio(viewedUser.bio) && (
-                <div className="uni-surface rounded-xl p-3">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                    {t('profile.bioLabel')}
-                  </p>
-                  <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                    {viewedUser.bio}
-                  </p>
-                </div>
-              )}
-
-              {/* Seller's Uploaded Items */}
-              <div className="border-t border-slate-200/80 pt-3 dark:border-navy-700/70">
-                <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <Package className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
-                  <span>
-                    Items for Sale ({loadingViewedProducts ? '...' : viewedUserProducts.length})
+                {/* Inline Product Top Back Bar */}
+                <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 pr-12 backdrop-blur-xs dark:border-navy-700/80 dark:bg-navy-900/95">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewedProduct(null);
+                      setViewedProductPhotoIdx(0);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-extrabold text-slate-800 transition-colors hover:bg-slate-200 dark:bg-navy-800 dark:text-white dark:hover:bg-navy-700"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>{t('nav.back')}</span>
+                  </button>
+                  <span className="truncate text-xs font-bold text-slate-500 dark:text-slate-400">
+                    @{viewedUser.username}
                   </span>
-                </p>
+                </div>
 
-                {loadingViewedProducts ? (
-                  <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
-                    <Loader2 className="h-4 w-4 animate-spin text-teal-500" />
-                    <span>Loading items...</span>
-                  </div>
-                ) : viewedUserProducts.length === 0 ? (
-                  <p className="mt-2 rounded-xl bg-slate-100/70 p-3 text-xs text-slate-500 dark:bg-navy-800/70 dark:text-slate-400">
-                    No active items listed right now.
-                  </p>
-                ) : (
-                  <div className="mt-2.5 space-y-2">
-                    {viewedUserProducts.map((item) => (
-                      <Link
-                        key={item.id}
-                        to={`/products/${item.id}`}
-                        onClick={() => setViewedUser(null)}
-                        className="uni-surface flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:border-teal-500"
-                      >
-                        <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-navy-900">
-                          {item.image_urls[0] ? (
-                            <img
-                              src={item.image_urls[0]}
-                              alt={item.title}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-slate-400">
-                              <Package className="h-4 w-4" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
-                            {item.title}
-                          </p>
-                          <p className="mt-0.5 text-xs font-extrabold text-teal-600 dark:text-teal-400">
-                            {Number(item.price).toLocaleString()} {t('common.etb')}
-                          </p>
-                        </div>
-                        <span
+                {/* Product Photo(s) */}
+                <div className="bg-slate-900">
+                  {viewedProduct.image_urls[viewedProductPhotoIdx] ? (
+                    <img
+                      src={viewedProduct.image_urls[viewedProductPhotoIdx]}
+                      alt={viewedProduct.title}
+                      onClick={() =>
+                        setLightboxSrc(viewedProduct.image_urls[viewedProductPhotoIdx])
+                      }
+                      className="max-h-72 w-full cursor-pointer object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-48 w-full items-center justify-center text-slate-400">
+                      <Package className="h-10 w-10" />
+                    </div>
+                  )}
+                  {viewedProduct.image_urls.length > 1 && (
+                    <div className="flex gap-2 overflow-x-auto bg-slate-950/80 px-3 py-2">
+                      {viewedProduct.image_urls.map((imgUrl, idx) => (
+                        <button
+                          key={imgUrl}
+                          type="button"
+                          onClick={() => setViewedProductPhotoIdx(idx)}
                           className={cn(
-                            'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase',
-                            item.status === 'sold'
-                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                              : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            'h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition-all',
+                            idx === viewedProductPhotoIdx
+                              ? 'border-teal-400'
+                              : 'border-transparent opacity-65 hover:opacity-100'
                           )}
                         >
-                          {item.status === 'sold' ? 'Sold' : 'Available'}
-                        </span>
-                      </Link>
-                    ))}
+                          <img src={imgUrl} alt="" className="h-full w-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Product Details Body */}
+                <div className="space-y-3 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                      {viewedProduct.title}
+                    </h3>
+                    <span
+                      className={cn(
+                        'shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
+                        viewedProduct.status === 'sold'
+                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      )}
+                    >
+                      {viewedProduct.status === 'sold' ? 'Sold' : 'Available'}
+                    </span>
                   </div>
-                )}
+
+                  <p className="text-xl font-extrabold text-teal-600 dark:text-teal-400">
+                    {Number(viewedProduct.price).toLocaleString()} {t('common.etb')}
+                  </p>
+
+                  <div className="uni-surface flex flex-wrap items-center gap-3 rounded-xl p-3 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
+                      <Tag className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>
+                        {getLocalizedCategoryName(viewedProduct.category, i18n.language) || 'Item'} ·{' '}
+                        {translateCondition(viewedProduct.condition, t)}
+                      </span>
+                    </span>
+                    {viewedProduct.location && (
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                        <MapPin className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>{viewedProduct.location}</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {viewedProduct.description && (
+                    <div className="uni-surface rounded-xl p-3">
+                      <p className="whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                        {viewedProduct.description}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewedProduct(null);
+                        setViewedProductPhotoIdx(0);
+                      }}
+                      className="uni-btn-secondary flex-1 justify-center text-xs"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                      <span>{t('nav.back')}</span>
+                    </button>
+                    {viewedProduct.status !== 'sold' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraft(
+                            `Hi! I am interested in your "${viewedProduct.title}" (${Number(viewedProduct.price).toLocaleString()} ETB). Is it still available?`
+                          );
+                          setViewedProduct(null);
+                          setViewedUser(null);
+                        }}
+                        className="uni-btn-primary flex-1 justify-center text-xs"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        <span>Ask in Chat</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
-            </div>
+            ) : (
+              <>
+                {/* Full Rectangular Profile Image */}
+                <div className="flex w-full items-center justify-center bg-slate-900">
+                  {viewedUser.avatar_url ? (
+                    <img
+                      src={viewedUser.avatar_url}
+                      alt={viewedUser.full_name}
+                      className="max-h-80 w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-52 w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-teal-600 via-cyan-600 to-blue-600 text-white">
+                      <User className="h-12 w-12 opacity-90" />
+                      <span className="text-3xl font-extrabold">
+                        {(viewedUser.full_name?.[0] ?? 'S').toUpperCase()}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Public Profile Info + Uploaded Listings (email & phone hidden for privacy) */}
+                <div className="space-y-3 p-5">
+                  <div>
+                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                      {viewedUser.full_name}
+                    </h3>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
+                      <AtSign className="h-3.5 w-3.5" />
+                      <span>{viewedUser.username}</span>
+                    </p>
+                  </div>
+
+                  {(viewedUser.department || viewedUser.year_of_study) && (
+                    <div className="uni-surface flex flex-wrap items-center gap-3 rounded-xl p-3 text-xs">
+                      {viewedUser.department && (
+                        <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-100">
+                          <BookOpen className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                          <span>{viewedUser.department}</span>
+                        </span>
+                      )}
+                      {viewedUser.year_of_study && (
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+                          <GraduationCap className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                          <span>{viewedUser.year_of_study}</span>
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {hasMeaningfulBio(viewedUser.bio) && (
+                    <div className="uni-surface rounded-xl p-3">
+                      <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                        {t('profile.bioLabel')}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                        {viewedUser.bio}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Seller's Uploaded Items (Opens inline inside modal so user never leaves chat) */}
+                  <div className="border-t border-slate-200/80 pt-3 dark:border-navy-700/70">
+                    <p className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <Package className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                      <span>
+                        Items for Sale ({loadingViewedProducts ? '...' : viewedUserProducts.length})
+                      </span>
+                    </p>
+
+                    {loadingViewedProducts ? (
+                      <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+                        <Loader2 className="h-4 w-4 animate-spin text-teal-500" />
+                        <span>Loading items...</span>
+                      </div>
+                    ) : viewedUserProducts.length === 0 ? (
+                      <p className="mt-2 rounded-xl bg-slate-100/70 p-3 text-xs text-slate-500 dark:bg-navy-800/70 dark:text-slate-400">
+                        No active items listed right now.
+                      </p>
+                    ) : (
+                      <div className="mt-2.5 space-y-2">
+                        {viewedUserProducts.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => {
+                              setViewedProduct(item);
+                              setViewedProductPhotoIdx(0);
+                            }}
+                            className="uni-surface flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors hover:border-teal-500"
+                          >
+                            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-slate-200 dark:bg-navy-900">
+                              {item.image_urls[0] ? (
+                                <img
+                                  src={item.image_urls[0]}
+                                  alt={item.title}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                  <Package className="h-4 w-4" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                                {item.title}
+                              </p>
+                              <p className="mt-0.5 text-xs font-extrabold text-teal-600 dark:text-teal-400">
+                                {Number(item.price).toLocaleString()} {t('common.etb')}
+                              </p>
+                            </div>
+                            <span
+                              className={cn(
+                                'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase',
+                                item.status === 'sold'
+                                  ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              )}
+                            >
+                              {item.status === 'sold' ? 'Sold' : 'Available'}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

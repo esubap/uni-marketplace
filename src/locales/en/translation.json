@@ -20,6 +20,7 @@
     "profile": "My Profile",
     "settings": "Settings",
     "admin": "Admin Panel",
+    "moderator": "Moderator Panel",
     "howItWorks": "How It Works",
     "safetyTips": "Safety Tips",
     "login": "Sign In",
@@ -209,6 +210,17 @@
   "admin": {
     "title": "Administrator Control Center",
     "subtitle": "Full control over all registered students, listings, categories, reports, and announcements.",
+    "moderatorTitle": "Moderator Control Center",
+    "moderatorSubtitle": "Moderate student listings, purchase requests, and community reports.",
+    "postItem": "Post Product",
+    "categories": {
+      "addTitle": "Add New Item Type / Category",
+      "namePlaceholder": "Category name...",
+      "addBtn": "Add Category",
+      "activeDisable": "Active (Click to Disable)",
+      "disabledEnable": "Disabled (Click to Enable)",
+      "created": "New item category created!"
+    },
     "tabs": {
       "overview": "Overview",
       "users": "All Users",

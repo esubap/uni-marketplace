@@ -67,7 +67,7 @@ export function DashboardPage() {
         <div className="uni-card p-5">
           <Link to="/admin" className="uni-btn-admin w-full">
             <ShieldCheck className="h-5 w-5" />
-            <span>{t('nav.admin')}</span>
+            <span>{profile?.role === 'moderator' ? t('nav.moderator') : t('nav.admin')}</span>
           </Link>
         </div>
       )}
