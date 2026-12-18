@@ -561,6 +561,20 @@ export async function deleteMessagesBatch(
   }
 }
 
+export async function fetchPublicProfilesByIds(
+  userIds: string[]
+): Promise<Record<string, UserProfile>> {
+  if (!supabase || userIds.length === 0) return {};
+  const uniqueIds = [...new Set(userIds.filter(Boolean))];
+  if (uniqueIds.length === 0) return {};
+  const { data } = await supabase.from('profiles').select('*').in('id', uniqueIds);
+  const map: Record<string, UserProfile> = {};
+  for (const row of (data ?? []) as UserProfile[]) {
+    map[row.id] = row;
+  }
+  return map;
+}
+
 export async function editMessage(
   messageId: string,
   senderId: string,

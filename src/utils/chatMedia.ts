@@ -1,9 +1,28 @@
-export type ParsedChatMessage =
+export interface ForwardedFromMeta {
+  userId: string;
+  name: string;
+}
+
+export type ParsedChatMessage = (
   | { kind: 'image'; src: string; caption?: string }
   | { kind: 'voice'; src: string }
   | { kind: 'video'; src: string }
   | { kind: 'file'; src: string; fileName: string; sizeLabel?: string }
-  | { kind: 'text'; text: string };
+  | { kind: 'text'; text: string }
+) & { forwardedFrom?: ForwardedFromMeta };
+
+export function stripForwardedPrefix(content: string): string {
+  return content.replace(/^\[fwd\][\s\S]*?\[\/fwd\]/, '');
+}
+
+export function encodeForwardedChatMessage(
+  from: ForwardedFromMeta,
+  rawContent: string
+): string {
+  const inner = stripForwardedPrefix(rawContent);
+  const safeName = from.name.replace(/[|\[\]\r\n]/g, ' ').trim() || 'Student';
+  return `[fwd]${from.userId}|${safeName}[/fwd]${inner}`;
+}
 
 export function encodeChatImageMessage(url: string): string {
   return `[img]${url}[/img]`;
@@ -34,43 +53,67 @@ export function encodeChatFileMessage(
 }
 
 export function parseChatMessage(content: string): ParsedChatMessage {
-  const imgMatch = content.match(/^\[img\]([\s\S]+?)\[\/img\](?:\s*([\s\S]*))?$/);
+  let body = content;
+  let forwardedFrom: ForwardedFromMeta | undefined;
+
+  const fwdMatch = content.match(/^\[fwd\]([\s\S]+?)\[\/fwd\]([\s\S]*)$/);
+  if (fwdMatch) {
+    const [rawUserId, ...nameParts] = fwdMatch[1].split('|');
+    const userId = (rawUserId ?? '').trim();
+    const name = nameParts.join('|').trim() || 'Student';
+    if (userId) {
+      forwardedFrom = { userId, name };
+    }
+    body = fwdMatch[2] ?? '';
+  }
+
+  const imgMatch = body.match(/^\[img\]([\s\S]+?)\[\/img\](?:\s*([\s\S]*))?$/);
   if (imgMatch) {
     const src = imgMatch[1].trim();
     const caption = imgMatch[2]?.trim() || undefined;
-    return { kind: 'image', src, caption };
+    return { kind: 'image', src, caption, forwardedFrom };
   }
 
-  const voiceMatch = content.match(/^\[voice\]([\s\S]+?)\[\/voice\]$/);
+  const voiceMatch = body.match(/^\[voice\]([\s\S]+?)\[\/voice\]$/);
   if (voiceMatch) {
-    return { kind: 'voice', src: voiceMatch[1].trim() };
+    return { kind: 'voice', src: voiceMatch[1].trim(), forwardedFrom };
   }
 
-  const videoMatch = content.match(/^\[video\]([\s\S]+?)\[\/video\]$/);
+  const videoMatch = body.match(/^\[video\]([\s\S]+?)\[\/video\]$/);
   if (videoMatch) {
-    return { kind: 'video', src: videoMatch[1].trim() };
+    return { kind: 'video', src: videoMatch[1].trim(), forwardedFrom };
   }
 
-  const fileMatch = content.match(/^\[file\]([\s\S]+?)\[\/file\]$/);
+  const fileMatch = body.match(/^\[file\]([\s\S]+?)\[\/file\]$/);
   if (fileMatch) {
     const parts = fileMatch[1].split('|');
     const src = (parts[0] ?? '').trim();
     const fileName = (parts[1] ?? 'Document').trim() || 'Document';
     const bytes = Number(parts[2] ?? 0);
     const sizeLabel = bytes > 0 ? formatBytesLabel(bytes) : undefined;
-    return { kind: 'file', src, fileName, sizeLabel };
+    return { kind: 'file', src, fileName, sizeLabel, forwardedFrom };
   }
 
-  return { kind: 'text', text: content };
+  return { kind: 'text', text: body, forwardedFrom };
 }
 
 export function formatChatPreview(content: string | null | undefined): string {
   if (!content) return '';
-  if (content.startsWith('[img]')) return '📷 Photo';
-  if (content.startsWith('[voice]')) return '🎤 Voice message';
-  if (content.startsWith('[video]')) return '🎥 Video message';
-  if (content.startsWith('[file]')) return '📄 Document';
-  return content;
+  if (content.startsWith('[fwd]') && !content.includes('[/fwd]')) {
+    return '↪️ Forwarded message';
+  }
+  const parsed = parseChatMessage(content);
+  const base =
+    parsed.kind === 'image'
+      ? '📷 Photo'
+      : parsed.kind === 'voice'
+        ? '🎤 Voice message'
+        : parsed.kind === 'video'
+          ? '🎥 Video message'
+          : parsed.kind === 'file'
+            ? '📄 Document'
+            : parsed.text;
+  return parsed.forwardedFrom ? `↪️ ${base}` : base;
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {

@@ -41,6 +41,7 @@ import {
   fetchConversationsForUser,
   fetchMessages,
   fetchProducts,
+  fetchPublicProfilesByIds,
   markConversationMessagesRead,
   sendMessage,
   uploadChatDocument,
@@ -55,6 +56,7 @@ import {
   encodeChatImageMessage,
   encodeChatVideoMessage,
   encodeChatVoiceMessage,
+  encodeForwardedChatMessage,
   formatChatPreview,
   parseChatMessage,
 } from '@/utils/chatMedia';
@@ -116,7 +118,7 @@ function isPreviewableDocument(fileName: string): boolean {
 
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [searchParams] = useSearchParams();
   const initialConvId = searchParams.get('conv');
 
@@ -177,6 +179,7 @@ export function MessagesPage() {
   const [forwardMsgs, setForwardMsgs] = useState<ChatMessageItem[] | null>(null);
   const [forwardTargetConvIds, setForwardTargetConvIds] = useState<Set<string>>(new Set());
   const [forwarding, setForwarding] = useState(false);
+  const [forwardedProfiles, setForwardedProfiles] = useState<Record<string, UserProfile>>({});
 
   const selectHoldTimerRef = useRef<number | null>(null);
   const holdStartPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -805,6 +808,74 @@ export function MessagesPage() {
     window.setTimeout(() => draftInputRef.current?.focus(), 60);
   };
 
+  const activeConv = conversations.find((c) => c.id === activeId);
+
+  useEffect(() => {
+    const missingIds = [
+      ...new Set(
+        messages
+          .map((m) => parseChatMessage(m.content).forwardedFrom?.userId)
+          .filter(
+            (id): id is string =>
+              Boolean(id) &&
+              id !== user?.id &&
+              id !== activeConv?.other_user?.id &&
+              !forwardedProfiles[id!]
+          )
+      ),
+    ];
+    if (missingIds.length === 0) return;
+    let cancelled = false;
+    void fetchPublicProfilesByIds(missingIds).then((map) => {
+      if (cancelled || Object.keys(map).length === 0) return;
+      setForwardedProfiles((prev) => ({ ...prev, ...map }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [messages, user?.id, activeConv?.other_user?.id, forwardedProfiles]);
+
+  const handleOpenForwardedProfile = async (
+    senderId: string,
+    fallbackName: string
+  ) => {
+    const known =
+      (senderId === user?.id ? profile : null) ??
+      (senderId === activeConv?.other_user?.id ? activeConv.other_user : null) ??
+      forwardedProfiles[senderId];
+
+    if (known) {
+      setViewedUser(known);
+      return;
+    }
+
+    const fetchedMap = await fetchPublicProfilesByIds([senderId]);
+    const fetched = fetchedMap[senderId];
+    if (fetched) {
+      setForwardedProfiles((prev) => ({ ...prev, [senderId]: fetched }));
+      setViewedUser(fetched);
+      return;
+    }
+
+    setViewedUser({
+      id: senderId,
+      full_name: fallbackName,
+      username: fallbackName.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'student',
+      department: '',
+      year_of_study: '',
+      email: '',
+      phone: '',
+      avatar_url: null,
+      bio: null,
+      role: 'student',
+      status: 'active',
+      preferred_language: 'en',
+      preferred_theme: 'dark',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    });
+  };
+
   const handleConfirmForward = async () => {
     if (!forwardMsgs || forwardMsgs.length === 0 || forwardTargetConvIds.size === 0 || !user) {
       return;
@@ -813,9 +884,19 @@ export function MessagesPage() {
     setErrMsg(null);
     try {
       const targetIds = [...forwardTargetConvIds];
+      const ownName = profile?.full_name || user.email?.split('@')[0] || 'Student';
       for (const convId of targetIds) {
         for (const msg of forwardMsgs) {
-          const created = await sendMessage(convId, user.id, msg.content);
+          const parsed = parseChatMessage(msg.content);
+          const fromMeta = parsed.forwardedFrom ?? {
+            userId: msg.sender_id,
+            name:
+              msg.sender_id === user.id
+                ? ownName
+                : activeConv?.other_user?.full_name ?? 'Student',
+          };
+          const encoded = encodeForwardedChatMessage(fromMeta, msg.content);
+          const created = await sendMessage(convId, user.id, encoded);
           if (convId === activeId) {
             appendSentMessage(created);
           }
@@ -875,12 +956,14 @@ export function MessagesPage() {
     }
   };
 
-  const activeConv = conversations.find((c) => c.id === activeId);
   const selectedMessages = messages.filter((m) => selectedIds.has(m.id));
-  const canEditSelected =
-    selectedMessages.length === 1 &&
-    selectedMessages[0].sender_id === user?.id &&
-    parseChatMessage(selectedMessages[0].content).kind === 'text';
+  const canEditSelected = (() => {
+    if (selectedMessages.length !== 1 || selectedMessages[0].sender_id !== user?.id) {
+      return false;
+    }
+    const parsed = parseChatMessage(selectedMessages[0].content);
+    return parsed.kind === 'text' && !parsed.forwardedFrom;
+  })();
   const canCopySelected = selectedMessages.some((m) => {
     const p = parseChatMessage(m.content);
     return p.kind === 'text' || (p.kind === 'image' && Boolean(p.caption)) || p.kind === 'file';
@@ -1192,6 +1275,58 @@ export function MessagesPage() {
                           : 'bg-slate-100 text-slate-900 dark:bg-navy-800 dark:text-slate-100'
                       )}
                     >
+                      {parsed.forwardedFrom && (() => {
+                        const fwd = parsed.forwardedFrom;
+                        const fwdProfile =
+                          (fwd.userId === user?.id ? profile : null) ??
+                          (fwd.userId === activeConv?.other_user?.id
+                            ? activeConv.other_user
+                            : null) ??
+                          forwardedProfiles[fwd.userId];
+                        const displayName = fwdProfile?.full_name || fwd.name;
+                        const avatarUrl = fwdProfile?.avatar_url;
+                        return (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              if (isSelectionMode) return;
+                              e.stopPropagation();
+                              void handleOpenForwardedProfile(fwd.userId, displayName);
+                            }}
+                            className={cn(
+                              'mb-1.5 flex w-full flex-col items-start rounded-lg px-2 py-1 text-left transition-colors',
+                              isMine
+                                ? 'bg-black/15 hover:bg-black/25'
+                                : 'bg-slate-200/75 hover:bg-slate-200 dark:bg-navy-700/75 dark:hover:bg-navy-700'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'text-[10px] font-bold leading-tight',
+                                isMine ? 'text-white/90' : 'text-teal-600 dark:text-teal-300'
+                              )}
+                            >
+                              Forwarded from
+                            </span>
+                            <span className="mt-0.5 flex max-w-full items-center gap-1.5">
+                              <span className="flex h-4 w-4 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-600 text-[9px] font-extrabold text-white">
+                                {avatarUrl ? (
+                                  <img
+                                    src={avatarUrl}
+                                    alt={displayName}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  displayName[0]?.toUpperCase() ?? 'S'
+                                )}
+                              </span>
+                              <span className="truncate text-[11px] font-extrabold underline decoration-dotted underline-offset-2">
+                                {displayName}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })()}
                       {parsed.kind === 'image' ? (
                         <div className="space-y-1">
                           <img
@@ -2029,6 +2164,20 @@ export function MessagesPage() {
               </div>
             ) : (
               <>
+                {/* Top Back-to-Chat Pill on Profile View */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewedProduct(null);
+                    setViewedUser(null);
+                  }}
+                  aria-label="Back to chat"
+                  className="absolute left-3 top-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-black/75"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>{t('nav.back')}</span>
+                </button>
+
                 {/* Full Rectangular Profile Image */}
                 <div className="flex w-full items-center justify-center bg-slate-900">
                   {viewedUser.avatar_url ? (
