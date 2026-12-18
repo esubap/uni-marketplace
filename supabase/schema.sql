@@ -387,10 +387,12 @@ CREATE TABLE IF NOT EXISTS public.messages (
   content text NOT NULL,
   is_read boolean NOT NULL DEFAULT false,
   deleted_for uuid[] NOT NULL DEFAULT '{}',
+  edited_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
 ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS deleted_for uuid[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS edited_at timestamptz;
 
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON public.messages(conversation_id, created_at ASC);
 
@@ -869,6 +871,39 @@ $$;
 
 REVOKE ALL ON FUNCTION public.delete_message_for_everyone(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.delete_message_for_everyone(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.edit_message(p_message_id uuid, p_content text)
+RETURNS public.messages
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_updated public.messages;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+  IF length(trim(coalesce(p_content, ''))) = 0 THEN
+    RAISE EXCEPTION 'Message cannot be empty.';
+  END IF;
+
+  UPDATE public.messages m
+  SET content = trim(p_content), edited_at = now()
+  WHERE m.id = p_message_id
+    AND m.sender_id = auth.uid()
+  RETURNING m.* INTO v_updated;
+
+  IF v_updated.id IS NULL THEN
+    RAISE EXCEPTION 'Only the sender can edit this message.';
+  END IF;
+
+  RETURN v_updated;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.edit_message(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.edit_message(uuid, text) TO authenticated;
 
 -- Notifications policies
 DROP POLICY IF EXISTS "Users manage own notifications" ON public.notifications;

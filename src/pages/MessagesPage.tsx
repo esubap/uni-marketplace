@@ -9,6 +9,8 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  Copy,
+  CornerUpRight,
   Download,
   ExternalLink,
   FileText,
@@ -20,6 +22,7 @@ import {
   Mic,
   Package,
   Paperclip,
+  Pencil,
   RotateCcw,
   Send,
   Tag,
@@ -33,8 +36,8 @@ import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  deleteMessageForEveryone,
-  deleteMessageForMe,
+  deleteMessagesBatch,
+  editMessage,
   fetchConversationsForUser,
   fetchMessages,
   fetchProducts,
@@ -164,9 +167,21 @@ export function MessagesPage() {
     };
   }, [viewedUser]);
 
-  // Message delete modal state
-  const [deleteTargetMsg, setDeleteTargetMsg] = useState<ChatMessageItem | null>(null);
+  // Telegram-style message selection, editing, forwarding, and delete state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const isSelectionMode = selectedIds.size > 0;
+  const [editingMsg, setEditingMsg] = useState<ChatMessageItem | null>(null);
+  const [pendingDeleteIds, setPendingDeleteIds] = useState<string[] | null>(null);
+  const [deleteAlsoForOther, setDeleteAlsoForOther] = useState(false);
   const [deletingMsg, setDeletingMsg] = useState(false);
+  const [forwardMsgs, setForwardMsgs] = useState<ChatMessageItem[] | null>(null);
+  const [forwardTargetConvIds, setForwardTargetConvIds] = useState<Set<string>>(new Set());
+  const [forwarding, setForwarding] = useState(false);
+
+  const selectHoldTimerRef = useRef<number | null>(null);
+  const holdStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const suppressBubbleClickRef = useRef(false);
+  const draftInputRef = useRef<HTMLInputElement | null>(null);
 
   // Hold-to-record state (Voice or Video toggleable)
   const [recordMode, setRecordMode] = useState<RecordMode>('audio');
@@ -289,6 +304,10 @@ export function MessagesPage() {
   useEffect(() => {
     initializedConvScrollRef.current = null;
     setShowScrollDown(false);
+    setSelectedIds(new Set());
+    setEditingMsg(null);
+    setPendingDeleteIds(null);
+    setForwardMsgs(null);
   }, [activeId, mobileShowChat]);
 
   useEffect(() => {
@@ -433,9 +452,18 @@ export function MessagesPage() {
     setErrMsg(null);
     setSending(true);
     try {
-      const created = await sendMessage(activeId, user.id, draft);
-      appendSentMessage(created);
-      setDraft('');
+      if (editingMsg) {
+        const updated = await editMessage(editingMsg.id, user.id, draft);
+        setMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+        setEditingMsg(null);
+        setDraft('');
+        setModeToast('Message edited');
+        void loadConversations();
+      } else {
+        const created = await sendMessage(activeId, user.id, draft);
+        appendSentMessage(created);
+        setDraft('');
+      }
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
@@ -674,32 +702,135 @@ export function MessagesPage() {
     }
   };
 
-  const handleDeleteForMe = async () => {
-    if (!deleteTargetMsg || !user) return;
+  const cancelSelectHoldTimer = () => {
+    if (selectHoldTimerRef.current !== null) {
+      window.clearTimeout(selectHoldTimerRef.current);
+      selectHoldTimerRef.current = null;
+    }
+    holdStartPosRef.current = null;
+  };
+
+  const toggleSelectMessage = (msgId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(msgId)) {
+        next.delete(msgId);
+      } else {
+        next.add(msgId);
+      }
+      return next;
+    });
+  };
+
+  const handleMessagePointerDown = (
+    e: React.PointerEvent<HTMLDivElement>,
+    msgId: string
+  ) => {
+    if (isSelectionMode) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const tag = (e.target as HTMLElement)?.tagName;
+    if (tag === 'AUDIO' || tag === 'VIDEO' || tag === 'BUTTON' || tag === 'A') return;
+
+    holdStartPosRef.current = { x: e.clientX, y: e.clientY };
+    cancelSelectHoldTimer();
+    holdStartPosRef.current = { x: e.clientX, y: e.clientY };
+    selectHoldTimerRef.current = window.setTimeout(() => {
+      suppressBubbleClickRef.current = true;
+      setSelectedIds(new Set([msgId]));
+    }, 380);
+  };
+
+  const handleMessagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!holdStartPosRef.current || selectHoldTimerRef.current === null) return;
+    const dx = e.clientX - holdStartPosRef.current.x;
+    const dy = e.clientY - holdStartPosRef.current.y;
+    if (Math.hypot(dx, dy) > 10) {
+      cancelSelectHoldTimer();
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteIds || pendingDeleteIds.length === 0 || !user) return;
     setDeletingMsg(true);
     try {
-      await deleteMessageForMe(deleteTargetMsg.id, user.id);
-      setMessages((prev) => prev.filter((m) => m.id !== deleteTargetMsg.id));
-      setDeleteTargetMsg(null);
+      await deleteMessagesBatch(pendingDeleteIds, user.id, deleteAlsoForOther);
+      const removedSet = new Set(pendingDeleteIds);
+      setMessages((prev) => prev.filter((m) => !removedSet.has(m.id)));
+      setSelectedIds(new Set());
+      if (editingMsg && removedSet.has(editingMsg.id)) {
+        setEditingMsg(null);
+        setDraft('');
+      }
+      setPendingDeleteIds(null);
+      void loadConversations();
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      setPendingDeleteIds(null);
     } finally {
       setDeletingMsg(false);
     }
   };
 
-  const handleDeleteForEveryone = async () => {
-    if (!deleteTargetMsg) return;
-    setDeletingMsg(true);
+  const handleCopySelected = async () => {
+    const selected = messages.filter((m) => selectedIds.has(m.id));
+    const lines = selected
+      .map((m) => {
+        const parsed = parseChatMessage(m.content);
+        if (parsed.kind === 'text') return parsed.text;
+        if (parsed.kind === 'image' && parsed.caption) return parsed.caption;
+        if (parsed.kind === 'file') return parsed.fileName;
+        return '';
+      })
+      .filter(Boolean);
+    if (lines.length === 0) return;
     try {
-      await deleteMessageForEveryone(deleteTargetMsg.id);
-      setMessages((prev) => prev.filter((m) => m.id !== deleteTargetMsg.id));
-      setDeleteTargetMsg(null);
-    } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
-      setDeleteTargetMsg(null);
+      await navigator.clipboard.writeText(lines.join('\n\n'));
+      setModeToast('Copied to clipboard!');
+    } catch {
+      setErrMsg('Could not copy to clipboard.');
     } finally {
-      setDeletingMsg(false);
+      setSelectedIds(new Set());
+    }
+  };
+
+  const handleStartEditSelected = () => {
+    if (selectedIds.size !== 1 || !user) return;
+    const target = messages.find((m) => selectedIds.has(m.id));
+    if (!target || target.sender_id !== user.id) return;
+    const parsed = parseChatMessage(target.content);
+    if (parsed.kind !== 'text') return;
+    setEditingMsg(target);
+    setDraft(parsed.text);
+    setSelectedIds(new Set());
+    window.setTimeout(() => draftInputRef.current?.focus(), 60);
+  };
+
+  const handleConfirmForward = async () => {
+    if (!forwardMsgs || forwardMsgs.length === 0 || forwardTargetConvIds.size === 0 || !user) {
+      return;
+    }
+    setForwarding(true);
+    setErrMsg(null);
+    try {
+      const targetIds = [...forwardTargetConvIds];
+      for (const convId of targetIds) {
+        for (const msg of forwardMsgs) {
+          const created = await sendMessage(convId, user.id, msg.content);
+          if (convId === activeId) {
+            appendSentMessage(created);
+          }
+        }
+      }
+      setModeToast(
+        `Forwarded ${forwardMsgs.length} message${forwardMsgs.length > 1 ? 's' : ''} to ${targetIds.length} chat${targetIds.length > 1 ? 's' : ''}`
+      );
+      setForwardMsgs(null);
+      setForwardTargetConvIds(new Set());
+      void loadConversations();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Could not forward message.');
+    } finally {
+      setForwarding(false);
     }
   };
 
@@ -745,6 +876,15 @@ export function MessagesPage() {
   };
 
   const activeConv = conversations.find((c) => c.id === activeId);
+  const selectedMessages = messages.filter((m) => selectedIds.has(m.id));
+  const canEditSelected =
+    selectedMessages.length === 1 &&
+    selectedMessages[0].sender_id === user?.id &&
+    parseChatMessage(selectedMessages[0].content).kind === 'text';
+  const canCopySelected = selectedMessages.some((m) => {
+    const p = parseChatMessage(m.content);
+    return p.kind === 'text' || (p.kind === 'image' && Boolean(p.caption)) || p.kind === 'file';
+  });
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
@@ -844,7 +984,87 @@ export function MessagesPage() {
               mobileShowChat ? 'flex' : 'hidden lg:flex'
             )}
           >
-            {/* Chat Header */}
+            {/* Chat Header OR Telegram Multi-Select Action Bar */}
+            {isSelectionMode ? (
+              <div className="flex items-center justify-between gap-2 border-b border-teal-500/30 bg-teal-50/80 px-3 py-2.5 dark:bg-navy-800 sm:px-4">
+                <div className="flex min-w-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    aria-label="Cancel selection"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-slate-700 hover:bg-slate-100 dark:bg-navy-900 dark:text-slate-200 dark:hover:bg-navy-700"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    {selectedIds.size} Selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedIds(
+                        selectedIds.size === messages.length
+                          ? new Set()
+                          : new Set(messages.map((m) => m.id))
+                      )
+                    }
+                    className="rounded-lg border border-teal-500/40 bg-white px-2.5 py-1 text-[11px] font-extrabold text-teal-700 transition-colors hover:bg-teal-50 dark:bg-navy-900 dark:text-teal-300"
+                  >
+                    {selectedIds.size === messages.length ? 'Unselect All' : 'Select All'}
+                  </button>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1">
+                  {canEditSelected && (
+                    <button
+                      type="button"
+                      onClick={handleStartEditSelected}
+                      aria-label="Edit message"
+                      title="Edit message"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-navy-700"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                  )}
+                  {canCopySelected && (
+                    <button
+                      type="button"
+                      onClick={() => void handleCopySelected()}
+                      aria-label="Copy message"
+                      title="Copy"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-navy-700"
+                    >
+                      <Copy className="h-4 w-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForwardMsgs(selectedMessages);
+                      setForwardTargetConvIds(new Set());
+                      setSelectedIds(new Set());
+                    }}
+                    aria-label="Forward messages"
+                    title="Forward"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-navy-700"
+                  >
+                    <CornerUpRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteAlsoForOther(false);
+                      setPendingDeleteIds(selectedMessages.map((m) => m.id));
+                    }}
+                    aria-label="Delete selected messages"
+                    title="Delete"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (
             <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-navy-700 sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5">
                 <button
@@ -904,6 +1124,7 @@ export function MessagesPage() {
                 <MessageSquare className="hidden h-4 w-4 shrink-0 text-teal-600 lg:block" />
               )}
             </div>
+            )}
 
             {/* Messages Scroll Area + Floating Scroll-to-End Arrow */}
             <div className="relative flex min-h-0 flex-1 flex-col">
@@ -915,11 +1136,53 @@ export function MessagesPage() {
               {messages.map((msg) => {
                 const isMine = msg.sender_id === user?.id;
                 const parsed = parseChatMessage(msg.content);
+                const isSelected = selectedIds.has(msg.id);
                 return (
                   <div
                     key={msg.id}
-                    className={cn('flex flex-col gap-1', isMine ? 'items-end' : 'items-start')}
+                    onPointerDown={(e) => handleMessagePointerDown(e, msg.id)}
+                    onPointerMove={handleMessagePointerMove}
+                    onPointerUp={cancelSelectHoldTimer}
+                    onPointerCancel={cancelSelectHoldTimer}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setSelectedIds((prev) => new Set(prev).add(msg.id));
+                    }}
+                    onClick={() => {
+                      if (suppressBubbleClickRef.current) {
+                        suppressBubbleClickRef.current = false;
+                        return;
+                      }
+                      if (isSelectionMode) {
+                        toggleSelectMessage(msg.id);
+                      }
+                    }}
+                    className={cn(
+                      'flex w-full items-center gap-2.5 rounded-xl transition-all select-none',
+                      isSelectionMode && 'cursor-pointer px-1.5 py-0.5',
+                      isSelected && 'bg-teal-500/12 dark:bg-teal-500/15'
+                    )}
                   >
+                    {isSelectionMode && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                          isSelected
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-400/75 bg-transparent'
+                        )}
+                      >
+                        {isSelected && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                    )}
+
+                    <div
+                      className={cn(
+                        'flex min-w-0 flex-1 flex-col gap-1',
+                        isMine ? 'items-end' : 'items-start'
+                      )}
+                    >
                     <div
                       className={cn(
                         'min-w-0 max-w-[85%] overflow-hidden rounded-2xl text-sm sm:max-w-[75%] sm:text-xs',
@@ -934,7 +1197,9 @@ export function MessagesPage() {
                           <img
                             src={parsed.src}
                             alt="Shared item photo"
-                            onClick={() => setLightboxSrc(parsed.src)}
+                            onClick={() => {
+                              if (!isSelectionMode) setLightboxSrc(parsed.src);
+                            }}
                             className="max-h-60 w-full max-w-[16rem] cursor-pointer rounded-xl object-cover"
                           />
                           {parsed.caption && (
@@ -1073,8 +1338,9 @@ export function MessagesPage() {
                       )}
                     </div>
 
-                    {/* Message timestamp + Telegram-style 1/2 check receipts + Red Delete Trash icon */}
+                    {/* Message timestamp + "edited" label + Telegram 1/2 check receipts + Delete Trash icon */}
                     <div className="flex items-center gap-1.5 px-1 text-[10px] text-slate-400">
+                      {Boolean(msg.edited_at) && <span className="italic">edited</span>}
                       <span>
                         {new Date(msg.created_at).toLocaleTimeString([], {
                           hour: '2-digit',
@@ -1094,15 +1360,22 @@ export function MessagesPage() {
                           )}
                         </span>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTargetMsg(msg)}
-                        aria-label="Delete message"
-                        title="Delete message"
-                        className="ml-0.5 inline-flex items-center gap-0.5 text-rose-500 transition-colors hover:text-rose-600 dark:text-rose-400"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {!isSelectionMode && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteAlsoForOther(false);
+                            setPendingDeleteIds([msg.id]);
+                          }}
+                          aria-label="Delete message"
+                          title="Delete message"
+                          className="ml-0.5 inline-flex items-center gap-0.5 text-rose-500 transition-colors hover:text-rose-600 dark:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                     </div>
                   </div>
                 );
@@ -1196,7 +1469,35 @@ export function MessagesPage() {
                 </button>
               </div>
             ) : (
-              /* Main Composer Bar: [Write a message...] [Paperclip] [Mic/Video OR Send] */
+              /* Editing Banner + Main Composer Bar */
+              <div>
+                {editingMsg && (
+                  <div className="flex items-center justify-between gap-2 border-t border-teal-500/30 bg-teal-50/80 px-3 py-2 text-xs dark:bg-navy-800/90">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Pencil className="h-3.5 w-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-extrabold text-teal-700 dark:text-teal-300">
+                          Edit message
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                          {editingMsg.content}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMsg(null);
+                        setDraft('');
+                      }}
+                      aria-label="Cancel edit"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-white hover:text-slate-800 dark:text-slate-400 dark:hover:bg-navy-700"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
+
               <form
                 onSubmit={handleSendText}
                 className="relative flex min-w-0 items-center gap-1.5 border-t border-slate-200 p-2.5 dark:border-navy-700 sm:gap-2 sm:p-3"
@@ -1237,11 +1538,12 @@ export function MessagesPage() {
                   </div>
                 ) : (
                   <input
+                    ref={draftInputRef}
                     type="text"
                     value={draft}
                     disabled={sending}
                     onChange={(e) => setDraft(e.target.value)}
-                    placeholder="Write a message..."
+                    placeholder={editingMsg ? 'Edit your message...' : 'Write a message...'}
                     className="uni-input min-w-0 flex-1"
                   />
                 )}
@@ -1341,16 +1643,17 @@ export function MessagesPage() {
                   </button>
                 )}
               </form>
+              </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Delete Message Modal (Delete for me OR Delete for everyone) */}
-      {deleteTargetMsg && (
+      {/* Telegram-Style Delete Confirmation Modal ("Also delete for <Name>") */}
+      {pendingDeleteIds && pendingDeleteIds.length > 0 && (
         <div
           onClick={() => {
-            if (!deletingMsg) setDeleteTargetMsg(null);
+            if (!deletingMsg) setPendingDeleteIds(null);
           }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
         >
@@ -1358,45 +1661,173 @@ export function MessagesPage() {
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="uni-card w-full max-w-sm space-y-4 p-6 shadow-2xl"
+            className="uni-card w-full max-w-sm space-y-4 p-5 shadow-2xl"
           >
-            <div className="space-y-1">
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                Delete Message
+            <div className="space-y-1.5">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {pendingDeleteIds.length > 1
+                  ? `Delete ${pendingDeleteIds.length} messages`
+                  : 'Delete message'}
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Choose whether to remove this message only from your chat or delete it for both sides.
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {pendingDeleteIds.length > 1
+                  ? `Are you sure you want to delete these ${pendingDeleteIds.length} messages?`
+                  : 'Are you sure you want to delete this message?'}
               </p>
             </div>
 
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={deletingMsg}
-                onClick={() => void handleDeleteForEveryone()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
-              >
-                {deletingMsg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete for everyone</span>
-              </button>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 dark:bg-navy-800 dark:text-slate-100">
+              <input
+                type="checkbox"
+                checked={deleteAlsoForOther}
+                onChange={(e) => setDeleteAlsoForOther(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+              />
+              <span>
+                Also delete for {activeConv?.other_user?.full_name ?? 'everyone'}
+              </span>
+            </label>
 
+            <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 disabled={deletingMsg}
-                onClick={() => void handleDeleteForMe()}
-                className="uni-btn-secondary w-full justify-center text-xs"
-              >
-                <span>Delete only for me</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={deletingMsg}
-                onClick={() => setDeleteTargetMsg(null)}
-                className="w-full rounded-xl py-2 text-xs font-bold text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                onClick={() => setPendingDeleteIds(null)}
+                className="rounded-xl px-4 py-2 text-xs font-extrabold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800"
               >
                 {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={deletingMsg}
+                onClick={() => void handleConfirmDelete()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white transition-colors hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletingMsg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Forward Messages Modal */}
+      {forwardMsgs && forwardMsgs.length > 0 && (
+        <div
+          onClick={() => {
+            if (!forwarding) setForwardMsgs(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="uni-card flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 dark:border-navy-700">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  Forward {forwardMsgs.length} message{forwardMsgs.length > 1 ? 's' : ''}
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Select one or more chats to forward to
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={forwarding}
+                onClick={() => setForwardMsgs(null)}
+                aria-label="Close forward dialog"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-navy-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+              {conversations.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  No conversations available.
+                </p>
+              ) : (
+                conversations.map((conv) => {
+                  const checked = forwardTargetConvIds.has(conv.id);
+                  return (
+                    <button
+                      key={conv.id}
+                      type="button"
+                      onClick={() =>
+                        setForwardTargetConvIds((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(conv.id)) next.delete(conv.id);
+                          else next.add(conv.id);
+                          return next;
+                        })
+                      }
+                      className={cn(
+                        'flex w-full items-center gap-3 rounded-xl p-2.5 text-left transition-colors',
+                        checked
+                          ? 'bg-teal-50 ring-1 ring-teal-500 dark:bg-teal-500/15'
+                          : 'bg-slate-50 hover:bg-slate-100 dark:bg-navy-800 dark:hover:bg-navy-700'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                          checked
+                            ? 'border-emerald-500 bg-emerald-500 text-white'
+                            : 'border-slate-400/70'
+                        )}
+                      >
+                        {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                      </span>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-teal-600 to-blue-600 text-xs font-extrabold text-white">
+                        {conv.other_user?.avatar_url ? (
+                          <img
+                            src={conv.other_user.avatar_url}
+                            alt={conv.other_user.full_name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          (conv.other_user?.full_name?.[0] ?? 'S').toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                          {conv.other_user?.full_name ?? 'Student'}
+                        </p>
+                        <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
+                          {conv.product?.title ?? 'Direct Chat'}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 px-4 py-3 dark:border-navy-700">
+              <button
+                type="button"
+                disabled={forwarding}
+                onClick={() => setForwardMsgs(null)}
+                className="uni-btn-secondary px-4 py-2 text-xs"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                disabled={forwarding || forwardTargetConvIds.size === 0}
+                onClick={() => void handleConfirmForward()}
+                className="uni-btn-primary px-4 py-2 text-xs disabled:opacity-50"
+              >
+                {forwarding ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CornerUpRight className="h-3.5 w-3.5" />
+                )}
+                <span>Forward ({forwardTargetConvIds.size})</span>
               </button>
             </div>
           </div>

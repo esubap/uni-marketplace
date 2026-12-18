@@ -548,6 +548,49 @@ export async function deleteMessageForEveryone(messageId: string): Promise<void>
   }
 }
 
+export async function deleteMessagesBatch(
+  messageIds: string[],
+  userId: string,
+  forEveryone: boolean
+): Promise<void> {
+  if (messageIds.length === 0) return;
+  if (forEveryone) {
+    await Promise.all(messageIds.map((id) => deleteMessageForEveryone(id)));
+  } else {
+    await Promise.all(messageIds.map((id) => deleteMessageForMe(id, userId)));
+  }
+}
+
+export async function editMessage(
+  messageId: string,
+  senderId: string,
+  content: string
+): Promise<ChatMessageItem> {
+  const client = requireClient();
+  const trimmed = content.trim();
+  if (!trimmed) throw new Error('Message cannot be empty.');
+
+  const rpcRes = await client.rpc('edit_message', {
+    p_message_id: messageId,
+    p_content: trimmed,
+  });
+  if (!rpcRes.error && rpcRes.data) {
+    return rpcRes.data as ChatMessageItem;
+  }
+
+  const { data, error } = await client
+    .from('messages')
+    .update({ content: trimmed, edited_at: new Date().toISOString() })
+    .eq('id', messageId)
+    .eq('sender_id', senderId)
+    .select('*')
+    .single();
+  if (error || !data) {
+    throw new Error(error?.message ?? rpcRes.error?.message ?? 'Could not edit message.');
+  }
+  return data as ChatMessageItem;
+}
+
 export async function sendMessage(
   conversationId: string,
   senderId: string,
