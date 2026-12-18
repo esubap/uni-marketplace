@@ -294,6 +294,7 @@ export function MessagesPage() {
   useEffect(() => {
     if (!activeId || !user) return;
     let active = true;
+    setMessages((prev) => (prev[0]?.conversation_id === activeId ? prev : []));
 
     const loadMsgs = async () => {
       const list = await fetchMessages(activeId, user.id);
@@ -367,17 +368,15 @@ export function MessagesPage() {
 
     const rafId = window.requestAnimationFrame(() => {
       const targetKey = `${activeId}:${mobileShowChat ? 1 : 0}`;
-      const hasUnreadIncoming = messages.some((m) => m.sender_id !== user.id && !m.is_read);
+      const messagesBelongToActive =
+        messages.length > 0 && messages[0]?.conversation_id === activeId;
+      const hasUnreadIncoming =
+        messagesBelongToActive && messages.some((m) => m.sender_id !== user.id && !m.is_read);
 
-      if (initializedConvScrollRef.current !== targetKey && messages.length > 0) {
+      if (initializedConvScrollRef.current !== targetKey && messagesBelongToActive) {
+        // Always open a newly entered chat straight at the latest message at the bottom
         initializedConvScrollRef.current = targetKey;
-        const overflows = el.scrollHeight - el.clientHeight > 24;
-        if (hasUnreadIncoming && overflows) {
-          // Leave unread messages just below the fold so user must scroll down to read them
-          el.scrollTop = Math.max(0, el.scrollHeight - el.clientHeight - 120);
-        } else {
-          el.scrollTop = el.scrollHeight;
-        }
+        el.scrollTop = el.scrollHeight;
       } else if (shouldScrollOnOwnSendRef.current) {
         shouldScrollOnOwnSendRef.current = false;
         el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
