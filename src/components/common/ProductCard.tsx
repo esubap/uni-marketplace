@@ -1,6 +1,7 @@
 import { ArrowRight, Eye, Heart, MapPin, Tag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import type { ProductItem } from '@/types';
 import { getLocalizedCategoryName } from '@/utils/category';
 import { translateCondition, useAutoTranslate } from '@/utils/translateText';
@@ -72,13 +73,14 @@ export function ProductCard({ product, isFavorite = false, onToggleFavorite }: P
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
-            <span className="inline-flex items-center gap-1 truncate">
+          <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[11px] text-slate-500 dark:border-navy-800 dark:text-slate-400">
+            <span className="inline-flex min-w-0 items-center gap-1.5">
               <MapPin className="h-3 w-3 shrink-0 text-teal-600" />
               <span className="truncate">
                 {translatedLocation ||
                   (product.seller?.username ? `@${product.seller.username}` : t('market.campusMeetup'))}
               </span>
+              <AdminBadge email={product.seller?.email} />
             </span>
             <span className="inline-flex shrink-0 items-center gap-1">
               <Eye className="h-3 w-3" />

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchActiveAnnouncements } from '@/services/marketplaceService';
 import type { AnnouncementItem } from '@/types';
@@ -98,8 +99,9 @@ export function HomePage() {
                     <p className="text-xs font-bold tracking-wide text-teal-600 dark:text-teal-400">
                       @{profile?.username || user.email?.split('@')[0] || 'member'}
                     </p>
-                    <h2 className="mt-0.5 text-xl font-extrabold text-slate-900 dark:text-white">
-                      {profile?.full_name || user.email}
+                    <h2 className="mt-0.5 flex flex-wrap items-center gap-2 text-xl font-extrabold text-slate-900 dark:text-white">
+                      <span>{profile?.full_name || user.email}</span>
+                      <AdminBadge email={profile?.email ?? user.email} />
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {profile ? `${profile.department || 'Uni Marketplace'} · ${profile.year_of_study}` : t('common.loading')}

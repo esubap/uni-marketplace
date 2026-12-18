@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -1038,9 +1039,12 @@ export function MessagesPage() {
 
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                      {conv.other_user?.full_name ?? 'Student'}
-                    </p>
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                        {conv.other_user?.full_name ?? 'Student'}
+                      </p>
+                      <AdminBadge email={conv.other_user?.email} />
+                    </div>
                     {conv.unread_count > 0 && (
                       <span className="shrink-0 rounded-full bg-blue-600 px-2 py-0.5 text-[10px] font-bold text-white">
                         {conv.unread_count}
@@ -1184,9 +1188,12 @@ export function MessagesPage() {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
-                      {activeConv?.other_user?.full_name ?? 'Conversation'}
-                    </p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                        {activeConv?.other_user?.full_name ?? 'Conversation'}
+                      </p>
+                      <AdminBadge email={activeConv?.other_user?.email} />
+                    </div>
                     {activeConv?.product?.title && (
                       <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
                         {activeConv.product.title}
@@ -1323,6 +1330,7 @@ export function MessagesPage() {
                               <span className="truncate text-[11px] font-extrabold underline decoration-dotted underline-offset-2">
                                 {displayName}
                               </span>
+                              <AdminBadge email={fwdProfile?.email} className="scale-90 origin-left" />
                             </span>
                           </button>
                         );
@@ -1929,9 +1937,12 @@ export function MessagesPage() {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
-                          {conv.other_user?.full_name ?? 'Student'}
-                        </p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
+                            {conv.other_user?.full_name ?? 'Student'}
+                          </p>
+                          <AdminBadge email={conv.other_user?.email} />
+                        </div>
                         <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
                           {conv.product?.title ?? 'Direct Chat'}
                         </p>
@@ -2199,8 +2210,9 @@ export function MessagesPage() {
                 {/* Public Profile Info + Uploaded Listings (email & phone hidden for privacy) */}
                 <div className="space-y-3 p-5">
                   <div>
-                    <h3 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                      {viewedUser.full_name}
+                    <h3 className="flex flex-wrap items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
+                      <span>{viewedUser.full_name}</span>
+                      <AdminBadge email={viewedUser.email} />
                     </h3>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-teal-600 dark:text-teal-400">
                       <AtSign className="h-3.5 w-3.5" />

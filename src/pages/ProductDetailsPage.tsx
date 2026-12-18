@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -305,8 +306,9 @@ export function ProductDetailsPage() {
 
             {product.seller && (
               <div className="uni-surface space-y-1 p-3.5 text-xs">
-                <p className="font-extrabold text-slate-900 dark:text-white">
-                  {product.seller.full_name}
+                <p className="flex flex-wrap items-center gap-1.5 font-extrabold text-slate-900 dark:text-white">
+                  <span>{product.seller.full_name}</span>
+                  <AdminBadge email={product.seller.email} />
                 </p>
                 <p className="text-slate-500">
                   {!isOwner ? (

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
@@ -492,11 +493,7 @@ export function AdminPage() {
                             <span className="truncate">{u.full_name}</span>
                             <span className="text-teal-600 dark:text-teal-400">@{u.username}</span>
                             {isSelf && <span className="text-xs text-slate-400">(You)</span>}
-                            {targetIsSuperAdmin && (
-                              <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-amber-400">
-                                Super Admin
-                              </span>
-                            )}
+                            {targetIsSuperAdmin && <AdminBadge email={u.email} />}
                           </p>
                           <p className="truncate text-slate-600 dark:text-slate-300">
                             {u.email} · {u.phone || 'No phone'}

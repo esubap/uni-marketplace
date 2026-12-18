@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
@@ -207,8 +208,9 @@ export function ProfilePage() {
             </div>
 
             <div className="min-w-0">
-              <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-                {profile?.full_name || user?.email}
+              <h2 className="flex flex-wrap items-center gap-2 text-lg font-extrabold text-slate-900 dark:text-white">
+                <span>{profile?.full_name || user?.email}</span>
+                <AdminBadge email={profile?.email ?? user?.email} />
               </h2>
               <p className="text-xs font-bold text-teal-600 dark:text-teal-400">
                 @{profile?.username || 'member'}

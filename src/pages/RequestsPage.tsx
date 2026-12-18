@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -40,9 +41,12 @@ export function RequestsPage() {
           Offer: {Number(req.offered_price).toLocaleString()} {t('market.currency')} · Status:{' '}
           <span className="uppercase">{req.status}</span>
         </p>
-        <p className="text-slate-500">
-          {isSeller ? `Buyer: ${req.buyer?.full_name ?? 'Student'}` : `Seller: ${req.seller?.full_name ?? 'Seller'}`}
-          {req.meeting_location ? ` · Spot: ${req.meeting_location}` : ''}
+        <p className="flex flex-wrap items-center gap-1.5 text-slate-500">
+          <span>
+            {isSeller ? `Buyer: ${req.buyer?.full_name ?? 'Student'}` : `Seller: ${req.seller?.full_name ?? 'Seller'}`}
+          </span>
+          <AdminBadge email={isSeller ? req.buyer?.email : req.seller?.email} />
+          {req.meeting_location ? <span>· Spot: {req.meeting_location}</span> : null}
         </p>
         {req.message && <p className="italic text-slate-600 dark:text-slate-300">"{req.message}"</p>}
       </div>
