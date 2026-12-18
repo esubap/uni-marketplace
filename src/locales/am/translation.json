@@ -71,6 +71,7 @@
     "verifyOtpTitle": "ኢሜይልዎን ያረጋግጡ (ባለ 6-አሃዝ OTP)",
     "verifyOtpSub": "ወደ {{email}} ባለ 6-አሃዝ ማረጋገጫ ኮድ ልከናል። ከታች ያስገቡ።",
     "resetOtpSub": "ወደ {{email}} የተላከውን ባለ 6-አሃዝ ኮድ እና አዲስ የይለፍ ቃል ያስገቡ።",
+    "otpSpamHint": "ኮዱ በገቢ መልዕክት ሳጥን (Inbox) ውስጥ አልታየም? እባክዎ የSpam አቃፊዎን ይመልከቱ እና Not Spam ብለው ምልክት ያድርጉ።",
     "emailLabel": "የኢሜይል አድራሻ",
     "emailPlaceholder": "example66@gmail.com",
     "adminEmailLabel": "የአስተዳዳሪ ኢሜይል",

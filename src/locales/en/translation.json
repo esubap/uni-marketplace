@@ -71,6 +71,7 @@
     "verifyOtpTitle": "Verify Your Email (6-Digit OTP)",
     "verifyOtpSub": "We sent a 6-digit verification code to {{email}}. Enter it below to activate your account.",
     "resetOtpSub": "Enter the 6-digit reset code sent to {{email}} and choose a new password.",
+    "otpSpamHint": "Didn't see the code in your Inbox? Please check your Spam folder and mark it as Not Spam.",
     "emailLabel": "Email Address",
     "emailPlaceholder": "example66@gmail.com",
     "adminEmailLabel": "Administrator Email",

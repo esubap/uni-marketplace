@@ -71,6 +71,7 @@
     "verifyOtpTitle": "Iimeelii Kee Mirkaneessi (OTP Dijiitii 6)",
     "verifyOtpSub": "Koodii mirkaneessaa dijiitii 6 gara {{email}} ergineerra. Armaan gaditti galchi.",
     "resetOtpSub": "Koodii gara {{email}} ergamee fi jecha darbii haaraa galchi.",
+    "otpSpamHint": "Koodichi Inbox kee keessatti hin mul'annee? Maaloo kuusaa Spam kee ilaaliitii 'Not Spam' jedhii mallatteessi.",
     "emailLabel": "Teessoo Iimeelii",
     "emailPlaceholder": "example66@gmail.com",
     "adminEmailLabel": "Iimeelii Bulchaa",
