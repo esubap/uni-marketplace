@@ -566,6 +566,7 @@ CREATE TABLE IF NOT EXISTS public.site_settings (
 
 INSERT INTO public.site_settings (key, value) VALUES
   ('site_name', 'Uni Marketplace'),
+  ('maintenance_mode', 'false'),
   ('contact_email', 'sesuba21@gmail.com'),
   ('contact_phone', '+251903974728'),
   ('telegram_url', 'https://t.me/esubap'),

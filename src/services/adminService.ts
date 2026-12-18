@@ -284,3 +284,51 @@ export async function adminFetchLogs(): Promise<AdminLogItem[]> {
     .limit(50);
   return (data ?? []) as AdminLogItem[];
 }
+
+export async function adminVerifyPasswordAndSetMaintenanceMode(
+  password: string,
+  enabled: boolean
+): Promise<void> {
+  const client = requireClient();
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user?.email) {
+    throw new Error('Please sign in first.');
+  }
+  if (!isSuperAdminEmail(user.email)) {
+    throw new Error('Only the Super Admin can change Maintenance Mode.');
+  }
+
+  const { error: authErr } = await client.auth.signInWithPassword({
+    email: user.email,
+    password,
+  });
+  if (authErr) {
+    throw new Error('Incorrect password. Please try again.');
+  }
+
+  const { error: upsertErr } = await client
+    .from('site_settings')
+    .upsert(
+      {
+        key: 'maintenance_mode',
+        value: enabled ? 'true' : 'false',
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'key' }
+    );
+  if (upsertErr) throw new Error(upsertErr.message);
+
+  await client.from('admin_logs').insert({
+    actor_id: user.id,
+    action: enabled ? 'MAINTENANCE_MODE_ON' : 'MAINTENANCE_MODE_OFF',
+    description: enabled
+      ? 'Enabled Maintenance Mode (website temporarily locked for updates)'
+      : 'Disabled Maintenance Mode (website reopened live)',
+  });
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('uni-site-settings-updated'));
+  }
+}

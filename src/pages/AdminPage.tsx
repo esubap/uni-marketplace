@@ -11,14 +11,18 @@ import {
   Megaphone,
   Package,
   PlusCircle,
+  Power,
   Search,
   ShieldCheck,
   Trash2,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
+import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   adminCreateAnnouncement,
@@ -38,8 +42,9 @@ import {
   adminUpdatePurchaseRequestStatus,
   adminUpdateReportStatus,
   adminUpdateUserRoleStatus,
+  adminVerifyPasswordAndSetMaintenanceMode,
 } from '@/services/adminService';
-import { fetchProducts } from '@/services/marketplaceService';
+import { fetchProducts, fetchSiteSettings } from '@/services/marketplaceService';
 import type {
   AccountStatus,
   AdminLogItem,
@@ -95,10 +100,17 @@ export function AdminPage() {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintStep, setMaintStep] = useState<'idle' | 'confirm' | 'password'>('idle');
+  const [maintNextValue, setMaintNextValue] = useState(false);
+  const [maintPassword, setMaintPassword] = useState('');
+  const [maintPasswordErr, setMaintPasswordErr] = useState<string | null>(null);
+  const [maintBusy, setMaintBusy] = useState(false);
+
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [u, p, c, reqs, r, a, l] = await Promise.all([
+      const [u, p, c, reqs, r, a, l, settings] = await Promise.all([
         adminFetchAllUsers(),
         fetchProducts({ includeAllStatuses: true, limit: 150 }),
         adminFetchAllCategories(),
@@ -106,6 +118,7 @@ export function AdminPage() {
         adminFetchReports(),
         adminFetchAnnouncements(),
         adminFetchLogs(),
+        fetchSiteSettings(),
       ]);
       setUsers(u);
       setProducts(p);
@@ -114,6 +127,7 @@ export function AdminPage() {
       setReports(r);
       setAnnouncements(a);
       setLogs(l);
+      setMaintenanceMode(settings.maintenance_mode === 'true');
     } finally {
       setLoading(false);
     }
@@ -202,6 +216,40 @@ export function AdminPage() {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleStartMaintenanceToggle = (nextEnabled: boolean) => {
+    setMaintNextValue(nextEnabled);
+    setMaintPassword('');
+    setMaintPasswordErr(null);
+    setMaintStep('confirm');
+  };
+
+  const handleSubmitMaintenancePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!maintPassword) return;
+    setMaintBusy(true);
+    setMaintPasswordErr(null);
+    try {
+      await adminVerifyPasswordAndSetMaintenanceMode(maintPassword, maintNextValue);
+      setMaintenanceMode(maintNextValue);
+      setMaintStep('idle');
+      setMaintPassword('');
+      setFeedback(
+        maintNextValue
+          ? 'Maintenance Mode is now ON. Public users see the maintenance page while you can still access everything.'
+          : 'Maintenance Mode is now OFF. Uni Marketplace is live for all users.'
+      );
+      await loadAll();
+    } catch (err) {
+      // Clear password field back to blank on incorrect password
+      setMaintPassword('');
+      setMaintPasswordErr(
+        err instanceof Error ? err.message : 'Incorrect password. Please try again.'
+      );
+    } finally {
+      setMaintBusy(false);
     }
   };
 
@@ -351,6 +399,57 @@ export function AdminPage() {
                   </Link>
                 </div>
               </div>
+
+              {isSuperAdmin && (
+                <div
+                  className={cn(
+                    'uni-card flex flex-wrap items-center justify-between gap-4 border p-5',
+                    maintenanceMode
+                      ? 'border-amber-400/70 bg-amber-50/60 dark:border-amber-500/40 dark:bg-amber-500/10'
+                      : 'border-slate-200/80 dark:border-navy-700/70'
+                  )}
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Wrench className="h-4 w-4 text-amber-500" />
+                      <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        Website Availability (Maintenance Mode)
+                      </h3>
+                      <span
+                        className={cn(
+                          'rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase',
+                          maintenanceMode
+                            ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        )}
+                      >
+                        {maintenanceMode ? 'Maintenance ON (Locked)' : 'Live (Public)'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {maintenanceMode
+                        ? 'Public users currently see the maintenance notice. Only you (Super Admin) can access the marketplace.'
+                        : 'Temporarily take Uni Marketplace offline during updates. Students see a maintenance page while you still have full access.'}
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleStartMaintenanceToggle(!maintenanceMode)}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-all',
+                      maintenanceMode
+                        ? 'bg-emerald-600 hover:bg-emerald-700'
+                        : 'bg-rose-600 hover:bg-rose-700'
+                    )}
+                  >
+                    <Power className="h-4 w-4" />
+                    <span>
+                      {maintenanceMode ? 'Reopen Website Live' : 'Turn On Maintenance Mode'}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -826,6 +925,110 @@ export function AdminPage() {
             </div>
           )}
         </>
+      )}
+
+      {/* Step 1: Yes/No Confirmation Modal for Maintenance Mode */}
+      <ConfirmModal
+        open={maintStep === 'confirm'}
+        title={
+          maintNextValue
+            ? 'Take Website Offline for Maintenance?'
+            : 'Reopen Uni Marketplace Live?'
+        }
+        message={
+          maintNextValue
+            ? 'Are you sure you want to enable Maintenance Mode? Normal users will see a maintenance notice until you reopen the website.'
+            : 'Are you sure you want to bring Uni Marketplace back online for all students and users?'
+        }
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        variant={maintNextValue ? 'danger' : 'primary'}
+        onCancel={() => setMaintStep('idle')}
+        onConfirm={() => {
+          setMaintPassword('');
+          setMaintPasswordErr(null);
+          setMaintStep('password');
+        }}
+      />
+
+      {/* Step 2: Admin Password Verification Modal */}
+      {maintStep === 'password' && (
+        <div
+          onClick={() => {
+            if (!maintBusy) {
+              setMaintStep('idle');
+              setMaintPassword('');
+              setMaintPasswordErr(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleSubmitMaintenancePassword}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="uni-card w-full max-w-sm space-y-4 p-6 shadow-2xl"
+          >
+            <div className="space-y-1">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                Confirm Admin Password
+              </h3>
+              <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                {maintNextValue
+                  ? 'Enter your admin password to lock the website for maintenance.'
+                  : 'Enter your admin password to reopen Uni Marketplace live.'}
+              </p>
+            </div>
+
+            {maintPasswordErr && (
+              <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+                {maintPasswordErr}
+              </div>
+            )}
+
+            <PasswordInput
+              required
+              autoFocus
+              value={maintPassword}
+              error={Boolean(maintPasswordErr)}
+              disabled={maintBusy}
+              onChange={(e) => {
+                setMaintPassword(e.target.value);
+                if (maintPasswordErr) setMaintPasswordErr(null);
+              }}
+              placeholder={t('auth.password')}
+            />
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                disabled={maintBusy}
+                onClick={() => {
+                  setMaintStep('idle');
+                  setMaintPassword('');
+                  setMaintPasswordErr(null);
+                }}
+                className="uni-btn-secondary justify-center text-xs"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={maintBusy || !maintPassword}
+                className={cn(
+                  'inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white transition-all disabled:opacity-60',
+                  maintNextValue
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-emerald-600 hover:bg-emerald-700'
+                )}
+              >
+                {maintBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>{maintNextValue ? 'Lock Site' : 'Go Live'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );
