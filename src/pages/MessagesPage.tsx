@@ -76,6 +76,7 @@ import {
 } from '@/utils/chatMedia';
 import { getLocalizedCategoryName } from '@/utils/category';
 import { cn } from '@/utils/cn';
+import { isSuperAdminEmail } from '@/utils/profile';
 import { hasMeaningfulBio } from '@/utils/profile';
 import { translateCondition } from '@/utils/translateText';
 
@@ -1455,7 +1456,7 @@ export function MessagesPage() {
                   <Search className="h-4 w-4" />
                 </button>
 
-                {/* Telegram-Style Vertical 3-Dot Menu (View Profile, Clear History, Report, Block User) */}
+                {/* Telegram-Style Vertical 3-Dot Menu (Clear History, Report, Block User) */}
                 <div ref={chatMenuRef} className="relative">
                   <button
                     type="button"
@@ -1474,19 +1475,6 @@ export function MessagesPage() {
 
                   {chatMenuOpen && (
                     <div className="absolute right-0 top-10 z-40 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-navy-700 dark:bg-navy-900">
-                      {activeConv?.other_user && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChatMenuOpen(false);
-                            setViewedUser(activeConv.other_user!);
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
-                        >
-                          <User className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                          <span>View Profile</span>
-                        </button>
-                      )}
                       {messages.length > 0 && (
                         <button
                           type="button"
@@ -1500,45 +1488,57 @@ export function MessagesPage() {
                           <span>Clear History</span>
                         </button>
                       )}
-                      {activeConv?.other_user && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setChatMenuOpen(false);
-                              setReportReason('');
-                              setReportModalOpen(true);
-                            }}
-                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
-                          >
-                            <Flag className="h-4 w-4 text-orange-500" />
-                            <span>Report User</span>
-                          </button>
-                          <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setChatMenuOpen(false);
-                              setBlockConfirmOpen(true);
-                            }}
-                            className={cn(
-                              'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-extrabold',
-                              blockStatus.iBlockedThem
-                                ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
-                                : 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15'
+                      {activeConv?.other_user && (() => {
+                        const isCurrentUserAdmin =
+                          profile?.role === 'admin' || isSuperAdminEmail(profile?.email ?? user?.email);
+                        const canReportOtherUser =
+                          !isCurrentUserAdmin && !isSuperAdminEmail(activeConv.other_user.email);
+                        const hasTopSection = messages.length > 0 || canReportOtherUser;
+
+                        return (
+                          <>
+                            {canReportOtherUser && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setChatMenuOpen(false);
+                                  setReportReason('');
+                                  setReportModalOpen(true);
+                                }}
+                                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                              >
+                                <Flag className="h-4 w-4 text-orange-500" />
+                                <span>Report User</span>
+                              </button>
                             )}
-                          >
-                            {blockStatus.iBlockedThem ? (
-                              <ShieldCheck className="h-4 w-4" />
-                            ) : (
-                              <Ban className="h-4 w-4" />
+                            {hasTopSection && (
+                              <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
                             )}
-                            <span>
-                              {blockStatus.iBlockedThem ? 'Unblock User' : 'Block User'}
-                            </span>
-                          </button>
-                        </>
-                      )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setChatMenuOpen(false);
+                                setBlockConfirmOpen(true);
+                              }}
+                              className={cn(
+                                'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-extrabold',
+                                blockStatus.iBlockedThem
+                                  ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
+                                  : 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15'
+                              )}
+                            >
+                              {blockStatus.iBlockedThem ? (
+                                <ShieldCheck className="h-4 w-4" />
+                              ) : (
+                                <Ban className="h-4 w-4" />
+                              )}
+                              <span>
+                                {blockStatus.iBlockedThem ? 'Unblock User' : 'Block User'}
+                              </span>
+                            </button>
+                          </>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

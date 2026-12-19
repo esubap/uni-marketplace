@@ -19,7 +19,7 @@ import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
 import { cn } from '@/utils/cn';
-import { hasMeaningfulBio } from '@/utils/profile';
+import { hasMeaningfulBio, isSuperAdminEmail } from '@/utils/profile';
 import { validateUsername } from '@/utils/username';
 
 export function ProfilePage() {
@@ -218,9 +218,11 @@ export function ProfilePage() {
                 @{profile?.username || 'member'}
               </p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-teal-600 dark:text-teal-300">
-                  {profile?.role ?? 'student'}
-                </span>
+                {!isSuperAdminEmail(profile?.email ?? user?.email) && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-teal-600 dark:text-teal-300">
+                    {profile?.role ?? 'student'}
+                  </span>
+                )}
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                   <ShieldCheck className="h-3 w-3" />
                   {t('profile.verifiedStudent')}

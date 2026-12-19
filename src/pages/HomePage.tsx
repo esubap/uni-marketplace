@@ -22,6 +22,7 @@ import { AdminBadge } from '@/components/common/AdminBadge';
 import { useAuth } from '@/contexts/AuthContext';
 import { fetchActiveAnnouncements } from '@/services/marketplaceService';
 import type { AnnouncementItem } from '@/types';
+import { isSuperAdminEmail } from '@/utils/profile';
 
 export function HomePage() {
   const { t } = useTranslation();
@@ -107,9 +108,11 @@ export function HomePage() {
                       {profile ? `${profile.department || 'Uni Marketplace'} · ${profile.year_of_study}` : t('common.loading')}
                     </p>
                   </div>
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                    {profile?.role || (user.email?.toLowerCase() === 'sesuba21@gmail.com' ? 'admin' : 'student')}
-                  </span>
+                  {!isSuperAdminEmail(profile?.email ?? user.email) && (
+                    <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-extrabold uppercase text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                      {profile?.role || 'student'}
+                    </span>
+                  )}
                 </div>
 
                 <div className="px-1 pt-1 pb-0.5">
