@@ -890,23 +890,36 @@ export function MessagesPage() {
   const activeConv = conversations.find((c) => c.id === activeId);
 
   useEffect(() => {
-    const otherId = activeConv?.other_user?.id;
+    const otherUser = activeConv?.other_user;
+    const otherId = otherUser?.id;
     if (!user?.id || !otherId) {
       setBlockStatus({ iBlockedThem: false, theyBlockedMe: false });
       return;
     }
     let cancelled = false;
+    const otherIsSuperAdmin = isSuperAdminEmail(otherUser.email);
     void fetchBlockStatus(otherId, user.id).then((status) => {
-      if (!cancelled) setBlockStatus(status);
+      if (cancelled) return;
+      if (otherIsSuperAdmin && status.iBlockedThem) {
+        void unblockUser(user.id, otherId);
+        setBlockStatus({ iBlockedThem: false, theyBlockedMe: status.theyBlockedMe });
+        return;
+      }
+      setBlockStatus(status);
     });
     return () => {
       cancelled = true;
     };
-  }, [activeConv?.other_user?.id, user?.id, messages.length]);
+  }, [activeConv?.other_user?.id, activeConv?.other_user?.email, user?.id, messages.length]);
 
   const handleToggleBlockConfirm = async () => {
     const otherUser = activeConv?.other_user;
     if (!user || !otherUser) return;
+    if (!blockStatus.iBlockedThem && isSuperAdminEmail(otherUser.email)) {
+      setBlockConfirmOpen(false);
+      setErrMsg('You cannot block the platform administrator.');
+      return;
+    }
     setBlockBusy(true);
     setErrMsg(null);
     try {
@@ -1457,91 +1470,102 @@ export function MessagesPage() {
                 </button>
 
                 {/* Telegram-Style Vertical 3-Dot Menu (Clear History, Report, Block User) */}
-                <div ref={chatMenuRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setChatMenuOpen((prev) => !prev)}
-                    aria-label="Chat options"
-                    title="Options"
-                    className={cn(
-                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                      chatMenuOpen
-                        ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                        : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
-                    )}
-                  >
-                    <MoreVertical className="h-4 w-4" />
-                  </button>
+                {(() => {
+                  const isCurrentUserAdmin =
+                    profile?.role === 'admin' || isSuperAdminEmail(profile?.email ?? user?.email);
+                  const isOtherSuperAdmin = Boolean(
+                    activeConv?.other_user && isSuperAdminEmail(activeConv.other_user.email)
+                  );
+                  const canClearHistory = messages.length > 0;
+                  const canReportOtherUser = Boolean(
+                    activeConv?.other_user && !isCurrentUserAdmin && !isOtherSuperAdmin
+                  );
+                  const canBlockOtherUser = Boolean(activeConv?.other_user && !isOtherSuperAdmin);
+                  const hasAnyMenuOption = canClearHistory || canReportOtherUser || canBlockOtherUser;
+                  const hasTopSection = canClearHistory || canReportOtherUser;
 
-                  {chatMenuOpen && (
-                    <div className="absolute right-0 top-10 z-40 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-navy-700 dark:bg-navy-900">
-                      {messages.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setChatMenuOpen(false);
-                            setClearChatConfirmOpen(true);
-                          }}
-                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
-                        >
-                          <Trash2 className="h-4 w-4 text-amber-500" />
-                          <span>Clear History</span>
-                        </button>
-                      )}
-                      {activeConv?.other_user && (() => {
-                        const isCurrentUserAdmin =
-                          profile?.role === 'admin' || isSuperAdminEmail(profile?.email ?? user?.email);
-                        const canReportOtherUser =
-                          !isCurrentUserAdmin && !isSuperAdminEmail(activeConv.other_user.email);
-                        const hasTopSection = messages.length > 0 || canReportOtherUser;
+                  if (!hasAnyMenuOption) return null;
 
-                        return (
-                          <>
-                            {canReportOtherUser && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setChatMenuOpen(false);
-                                  setReportReason('');
-                                  setReportModalOpen(true);
-                                }}
-                                className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
-                              >
-                                <Flag className="h-4 w-4 text-orange-500" />
-                                <span>Report User</span>
-                              </button>
-                            )}
-                            {hasTopSection && (
-                              <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
-                            )}
+                  return (
+                    <div ref={chatMenuRef} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setChatMenuOpen((prev) => !prev)}
+                        aria-label="Chat options"
+                        title="Options"
+                        className={cn(
+                          'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                          chatMenuOpen
+                            ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                            : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                        )}
+                      >
+                        <MoreVertical className="h-4 w-4" />
+                      </button>
+
+                      {chatMenuOpen && (
+                        <div className="absolute right-0 top-10 z-40 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-navy-700 dark:bg-navy-900">
+                          {canClearHistory && (
                             <button
                               type="button"
                               onClick={() => {
                                 setChatMenuOpen(false);
-                                setBlockConfirmOpen(true);
+                                setClearChatConfirmOpen(true);
                               }}
-                              className={cn(
-                                'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-extrabold',
-                                blockStatus.iBlockedThem
-                                  ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
-                                  : 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15'
-                              )}
+                              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
                             >
-                              {blockStatus.iBlockedThem ? (
-                                <ShieldCheck className="h-4 w-4" />
-                              ) : (
-                                <Ban className="h-4 w-4" />
-                              )}
-                              <span>
-                                {blockStatus.iBlockedThem ? 'Unblock User' : 'Block User'}
-                              </span>
+                              <Trash2 className="h-4 w-4 text-amber-500" />
+                              <span>Clear History</span>
                             </button>
-                          </>
-                        );
-                      })()}
+                          )}
+                          {canReportOtherUser && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setChatMenuOpen(false);
+                                setReportReason('');
+                                setReportModalOpen(true);
+                              }}
+                              className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                            >
+                              <Flag className="h-4 w-4 text-orange-500" />
+                              <span>Report User</span>
+                            </button>
+                          )}
+                          {canBlockOtherUser && (
+                            <>
+                              {hasTopSection && (
+                                <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setChatMenuOpen(false);
+                                  setBlockConfirmOpen(true);
+                                }}
+                                className={cn(
+                                  'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-extrabold',
+                                  blockStatus.iBlockedThem
+                                    ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
+                                    : 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15'
+                                )}
+                              >
+                                {blockStatus.iBlockedThem ? (
+                                  <ShieldCheck className="h-4 w-4" />
+                                ) : (
+                                  <Ban className="h-4 w-4" />
+                                )}
+                                <span>
+                                  {blockStatus.iBlockedThem ? 'Unblock User' : 'Block User'}
+                                </span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
             </div>
             )}
