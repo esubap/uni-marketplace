@@ -832,6 +832,11 @@ export function MessagesPage() {
   };
 
   const handleConfirmDelete = async () => {
+    if (!canDeleteInCurrentChat) {
+      setPendingDeleteIds(null);
+      setErrMsg('Messages with the Super Admin cannot be deleted.');
+      return;
+    }
     if (!pendingDeleteIds || pendingDeleteIds.length === 0 || !user) return;
     setDeletingMsg(true);
     try {
@@ -888,6 +893,12 @@ export function MessagesPage() {
   };
 
   const activeConv = conversations.find((c) => c.id === activeId);
+  const isSuperAdminAccount = isSuperAdminEmail(profile?.email ?? user?.email);
+  const isOtherSuperAdmin = Boolean(
+    activeConv?.other_user && isSuperAdminEmail(activeConv.other_user.email)
+  );
+  // Normal users, moderators, and appointed admins cannot clear/delete chat history with the Super Admin.
+  const canDeleteInCurrentChat = !(isOtherSuperAdmin && !isSuperAdminAccount);
 
   useEffect(() => {
     const otherUser = activeConv?.other_user;
@@ -942,6 +953,11 @@ export function MessagesPage() {
   };
 
   const handleConfirmClearChat = async () => {
+    if (!canDeleteInCurrentChat) {
+      setClearChatConfirmOpen(false);
+      setErrMsg('Chat history with the Super Admin cannot be cleared.');
+      return;
+    }
     if (!user || messages.length === 0) {
       setClearChatConfirmOpen(false);
       return;
@@ -1375,18 +1391,20 @@ export function MessagesPage() {
                   >
                     <CornerUpRight className="h-4 w-4" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeleteAlsoForOther(false);
-                      setPendingDeleteIds(selectedMessages.map((m) => m.id));
-                    }}
-                    aria-label="Delete selected messages"
-                    title="Delete"
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/20"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {canDeleteInCurrentChat && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteAlsoForOther(false);
+                        setPendingDeleteIds(selectedMessages.map((m) => m.id));
+                      }}
+                      aria-label="Delete selected messages"
+                      title="Delete"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/20"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
@@ -1471,12 +1489,8 @@ export function MessagesPage() {
 
                 {/* Telegram-Style Vertical 3-Dot Menu (Clear History, Report, Block User) */}
                 {(() => {
-                  const isCurrentUserAdmin =
-                    profile?.role === 'admin' || isSuperAdminEmail(profile?.email ?? user?.email);
-                  const isOtherSuperAdmin = Boolean(
-                    activeConv?.other_user && isSuperAdminEmail(activeConv.other_user.email)
-                  );
-                  const canClearHistory = messages.length > 0;
+                  const isCurrentUserAdmin = profile?.role === 'admin' || isSuperAdminAccount;
+                  const canClearHistory = messages.length > 0 && canDeleteInCurrentChat;
                   const canReportOtherUser = Boolean(
                     activeConv?.other_user && !isCurrentUserAdmin && !isOtherSuperAdmin
                   );
@@ -1681,12 +1695,16 @@ export function MessagesPage() {
               </div>
             )}
 
-            {/* Messages Scroll Area + Floating Scroll-to-End Arrow */}
-            <div className="relative flex min-h-0 flex-1 flex-col">
+            {/* Messages Scroll Area + Blue/Brown Chat Wallpaper + Floating Scroll-to-End Arrow */}
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#efe8de] dark:bg-[#0d192b]">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_12%,rgba(37,99,235,0.16),transparent_54%),radial-gradient(circle_at_85%_85%,rgba(146,64,14,0.20),transparent_58%)] dark:bg-[radial-gradient(circle_at_15%_15%,rgba(37,99,235,0.36),transparent_55%),radial-gradient(circle_at_85%_82%,rgba(154,52,18,0.48),transparent_58%),linear-gradient(155deg,#0b1b34_0%,#191d2b_48%,#2b1810_100%)]"
+              />
               <div
                 ref={scrollBoxRef}
                 onScroll={handleMessagesScroll}
-                className="flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:p-4"
+                className="relative z-10 flex-1 space-y-3 overflow-y-auto overflow-x-hidden p-3 sm:p-4"
               >
               {messages.map((msg) => {
                 const isMine = msg.sender_id === user?.id;
@@ -1744,11 +1762,11 @@ export function MessagesPage() {
                     >
                     <div
                       className={cn(
-                        'min-w-0 max-w-[85%] overflow-hidden rounded-2xl text-sm sm:max-w-[75%] sm:text-xs',
+                        'min-w-0 max-w-[85%] overflow-hidden rounded-2xl text-sm shadow-sm sm:max-w-[75%] sm:text-xs',
                         parsed.kind === 'image' || parsed.kind === 'video' ? 'p-1.5' : 'px-3.5 py-2.5',
                         isMine
-                          ? 'bg-gradient-to-r from-teal-600 to-blue-600 text-white'
-                          : 'bg-slate-100 text-slate-900 dark:bg-navy-800 dark:text-slate-100'
+                          ? 'bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white shadow-blue-950/20'
+                          : 'border border-amber-900/15 bg-white/95 text-slate-900 dark:border-white/10 dark:bg-[#242124]/95 dark:text-slate-100'
                       )}
                     >
                       {parsed.forwardedFrom && (() => {
@@ -1955,7 +1973,7 @@ export function MessagesPage() {
                     </div>
 
                     {/* Message timestamp + "edited" label + Telegram 1/2 check receipts + Delete Trash icon */}
-                    <div className="flex items-center gap-1.5 px-1 text-[10px] text-slate-400">
+                    <div className="flex items-center gap-1.5 px-1 text-[10px] font-medium text-slate-600 dark:text-slate-300/85">
                       {Boolean(msg.edited_at) && <span className="italic">edited</span>}
                       <span>
                         {new Date(msg.created_at).toLocaleTimeString([], {
@@ -1970,13 +1988,13 @@ export function MessagesPage() {
                           className="inline-flex items-center"
                         >
                           {msg.is_read ? (
-                            <CheckCheck className="h-3.5 w-3.5 text-sky-400" />
+                            <CheckCheck className="h-3.5 w-3.5 text-sky-500 dark:text-sky-400" />
                           ) : (
-                            <Check className="h-3.5 w-3.5 text-slate-400" />
+                            <Check className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" />
                           )}
                         </span>
                       )}
-                      {!isSelectionMode && (
+                      {!isSelectionMode && canDeleteInCurrentChat && (
                         <button
                           type="button"
                           onClick={(e) => {
