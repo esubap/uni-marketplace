@@ -137,7 +137,7 @@ export function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <PageBackHeader title={t('nav.settings')} backTo={user ? '/dashboard' : '/'} />
+      <PageBackHeader title={t('nav.settings')} backTo="/" />
 
       {/* Account & Marketplace Menu */}
       <div className="uni-card space-y-4 p-6">

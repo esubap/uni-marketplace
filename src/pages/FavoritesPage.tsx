@@ -27,7 +27,7 @@ export function FavoritesPage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <PageBackHeader title={t('nav.favorites')} backTo="/dashboard" />
+      <PageBackHeader title={t('nav.favorites')} backTo="/" />
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />

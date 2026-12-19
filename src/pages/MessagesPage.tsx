@@ -9,6 +9,8 @@ import {
   Check,
   CheckCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   CornerUpRight,
   Download,
@@ -24,7 +26,9 @@ import {
   Paperclip,
   Pencil,
   RotateCcw,
+  Search,
   Send,
+  Smile,
   Tag,
   Trash2,
   User,
@@ -117,6 +121,30 @@ function isPreviewableDocument(fileName: string): boolean {
   return /\.(pdf|txt|csv)$/i.test(fileName);
 }
 
+const COMMON_EMOJIS = [
+  '😀', '😃', '😄', '😁', '😂', '🤣', '😊', '😍', '🥰',
+  '😘', '😎', '🤔', '😮', '😢', '😭', '🙏', '👍', '👎',
+  '👏', '🔥', '❤️', '💙', '💯', '✅', '✨', '🎉', '🤝',
+  '📦', '📚', '💻', '📱', '🎧', '🎓', '🏫', '👋', '👌',
+];
+
+function renderHighlightedText(text: string, query: string) {
+  const q = query.trim();
+  if (!q) return text;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escaped})`, 'gi');
+  const parts = text.split(regex);
+  return parts.map((part, idx) =>
+    part.toLowerCase() === q.toLowerCase() ? (
+      <mark key={idx} className="rounded bg-amber-300 px-0.5 text-slate-900">
+        {part}
+      </mark>
+    ) : (
+      part
+    )
+  );
+}
+
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
@@ -135,6 +163,10 @@ export function MessagesPage() {
   const [modeToast, setModeToast] = useState<string | null>(null);
 
   const [attachOpen, setAttachOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
+  const [chatSearchQuery, setChatSearchQuery] = useState('');
+  const [chatMatchIdx, setChatMatchIdx] = useState(0);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [viewedUser, setViewedUser] = useState<UserProfile | null>(null);
   const [viewedProduct, setViewedProduct] = useState<ProductItem | null>(null);
@@ -199,6 +231,8 @@ export function MessagesPage() {
   const shouldScrollOnOwnSendRef = useRef(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
   const attachRef = useRef<HTMLDivElement | null>(null);
+  const emojiRef = useRef<HTMLDivElement | null>(null);
+  const messageRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const docInputRef = useRef<HTMLInputElement | null>(null);
@@ -257,15 +291,18 @@ export function MessagesPage() {
   }, [stagedMedia]);
 
   useEffect(() => {
-    if (!attachOpen) return;
+    if (!attachOpen && !emojiOpen) return;
     const onOutside = (e: MouseEvent) => {
-      if (attachRef.current && !attachRef.current.contains(e.target as Node)) {
+      if (attachOpen && attachRef.current && !attachRef.current.contains(e.target as Node)) {
         setAttachOpen(false);
+      }
+      if (emojiOpen && emojiRef.current && !emojiRef.current.contains(e.target as Node)) {
+        setEmojiOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [attachOpen]);
+  }, [attachOpen, emojiOpen]);
 
   useEffect(() => {
     if (!modeToast) return;
@@ -312,6 +349,10 @@ export function MessagesPage() {
     setEditingMsg(null);
     setPendingDeleteIds(null);
     setForwardMsgs(null);
+    setEmojiOpen(false);
+    setChatSearchOpen(false);
+    setChatSearchQuery('');
+    setChatMatchIdx(0);
   }, [activeId, mobileShowChat]);
 
   useEffect(() => {
@@ -970,10 +1011,61 @@ export function MessagesPage() {
     return p.kind === 'text' || (p.kind === 'image' && Boolean(p.caption)) || p.kind === 'file';
   });
 
+  const chatMatchIds = (() => {
+    const q = chatSearchQuery.trim().toLowerCase();
+    if (!chatSearchOpen || !q) return [] as string[];
+    return messages
+      .filter((m) => {
+        const p = parseChatMessage(m.content);
+        if (p.kind === 'text') return p.text.toLowerCase().includes(q);
+        if (p.kind === 'image' && p.caption) return p.caption.toLowerCase().includes(q);
+        if (p.kind === 'file') return p.fileName.toLowerCase().includes(q);
+        return false;
+      })
+      .map((m) => m.id);
+  })();
+
+  const activeSearchMatchId =
+    chatMatchIds.length > 0 ? chatMatchIds[chatMatchIdx % chatMatchIds.length] : null;
+
+  useEffect(() => {
+    if (!chatSearchQuery.trim() || chatMatchIds.length === 0) {
+      setChatMatchIdx(0);
+      return;
+    }
+    setChatMatchIdx(chatMatchIds.length - 1);
+  }, [chatSearchQuery, chatMatchIds.length]);
+
+  useEffect(() => {
+    if (!activeSearchMatchId) return;
+    messageRowRefs.current[activeSearchMatchId]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center',
+    });
+  }, [activeSearchMatchId]);
+
+  const handleInsertEmoji = (emoji: string) => {
+    const input = draftInputRef.current;
+    if (input && typeof input.selectionStart === 'number' && typeof input.selectionEnd === 'number') {
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      const next = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`;
+      setDraft(next);
+      window.setTimeout(() => {
+        input.focus();
+        const pos = start + emoji.length;
+        input.setSelectionRange(pos, pos);
+      }, 0);
+    } else {
+      setDraft((prev) => `${prev}${emoji}`);
+      window.setTimeout(() => draftInputRef.current?.focus(), 0);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
       <div className={cn(mobileShowChat && conversations.length > 0 && 'hidden lg:block')}>
-        <PageBackHeader title={t('nav.messages')} backTo="/dashboard" />
+        <PageBackHeader title={t('nav.messages')} backTo="/" />
       </div>
 
       {errMsg && (
@@ -1202,18 +1294,94 @@ export function MessagesPage() {
                   </div>
                 </button>
               </div>
-              {activeConv?.other_user?.username ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setChatSearchOpen((prev) => {
+                    const next = !prev;
+                    if (!next) {
+                      setChatSearchQuery('');
+                      setChatMatchIdx(0);
+                    }
+                    return next;
+                  });
+                }}
+                aria-label="Search messages"
+                title={t('home.searchPlaceholder')}
+                className={cn(
+                  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                  chatSearchOpen
+                    ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                    : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                )}
+              >
+                <Search className="h-4 w-4" />
+              </button>
+            </div>
+            )}
+
+            {/* Expandable In-Chat Message Search Bar */}
+            {chatSearchOpen && !isSelectionMode && (
+              <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2 dark:border-navy-700 dark:bg-navy-850 sm:px-4">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={chatSearchQuery}
+                    onChange={(e) => setChatSearchQuery(e.target.value)}
+                    placeholder={t('home.searchPlaceholder')}
+                    className="uni-input h-9 pl-9 pr-3 text-xs"
+                  />
+                </div>
+                {chatSearchQuery.trim() && (
+                  <span className="shrink-0 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {chatMatchIds.length > 0
+                      ? `${(chatMatchIdx % chatMatchIds.length) + 1}/${chatMatchIds.length}`
+                      : '0/0'}
+                  </span>
+                )}
                 <button
                   type="button"
-                  onClick={() => activeConv.other_user && setViewedUser(activeConv.other_user)}
-                  className="shrink-0 text-xs font-bold text-teal-600 hover:underline dark:text-teal-400"
+                  disabled={chatMatchIds.length === 0}
+                  onClick={() =>
+                    setChatMatchIdx((prev) =>
+                      chatMatchIds.length === 0
+                        ? 0
+                        : (prev - 1 + chatMatchIds.length) % chatMatchIds.length
+                    )
+                  }
+                  aria-label="Previous match"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
                 >
-                  @{activeConv.other_user.username}
+                  <ChevronUp className="h-3.5 w-3.5" />
                 </button>
-              ) : (
-                <MessageSquare className="hidden h-4 w-4 shrink-0 text-teal-600 lg:block" />
-              )}
-            </div>
+                <button
+                  type="button"
+                  disabled={chatMatchIds.length === 0}
+                  onClick={() =>
+                    setChatMatchIdx((prev) =>
+                      chatMatchIds.length === 0 ? 0 : (prev + 1) % chatMatchIds.length
+                    )
+                  }
+                  aria-label="Next match"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatSearchOpen(false);
+                    setChatSearchQuery('');
+                    setChatMatchIdx(0);
+                  }}
+                  aria-label="Close search"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-navy-800"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             )}
 
             {/* Messages Scroll Area + Floating Scroll-to-End Arrow */}
@@ -1230,6 +1398,9 @@ export function MessagesPage() {
                 return (
                   <div
                     key={msg.id}
+                    ref={(el) => {
+                      messageRowRefs.current[msg.id] = el;
+                    }}
                     onPointerDown={(e) => handleMessagePointerDown(e, msg.id)}
                     onPointerMove={handleMessagePointerMove}
                     onPointerUp={cancelSelectHoldTimer}
@@ -1250,7 +1421,8 @@ export function MessagesPage() {
                     className={cn(
                       'flex w-full items-center gap-2.5 rounded-xl transition-all select-none',
                       isSelectionMode && 'cursor-pointer px-1.5 py-0.5',
-                      isSelected && 'bg-teal-500/12 dark:bg-teal-500/15'
+                      isSelected && 'bg-teal-500/12 dark:bg-teal-500/15',
+                      activeSearchMatchId === msg.id && 'ring-2 ring-amber-400/80'
                     )}
                   >
                     {isSelectionMode && (
@@ -1477,7 +1649,11 @@ export function MessagesPage() {
                           );
                         })()
                       ) : (
-                        <p className="whitespace-pre-wrap break-words">{parsed.text}</p>
+                        <p className="whitespace-pre-wrap break-words">
+                          {chatSearchOpen && chatSearchQuery.trim()
+                            ? renderHighlightedText(parsed.text, chatSearchQuery)
+                            : parsed.text}
+                        </p>
                       )}
                     </div>
 
@@ -1667,6 +1843,47 @@ export function MessagesPage() {
                   className="hidden"
                   onChange={handleDocumentSelected}
                 />
+
+                {/* Left-side Emoji Picker inside/before Text Input */}
+                {!isRecording && (
+                  <div ref={emojiRef} className="relative shrink-0">
+                    <button
+                      type="button"
+                      disabled={sending || !activeId}
+                      onClick={() => {
+                        setAttachOpen(false);
+                        setEmojiOpen((prev) => !prev);
+                      }}
+                      aria-label="Emoji picker"
+                      title="Emoji"
+                      className={cn(
+                        'inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-colors disabled:opacity-50',
+                        emojiOpen
+                          ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                          : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                      )}
+                    >
+                      <Smile className="h-4 w-4" />
+                    </button>
+
+                    {emojiOpen && (
+                      <div className="absolute bottom-12 left-0 z-30 w-64 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xl dark:border-navy-700 dark:bg-navy-900">
+                        <div className="grid grid-cols-6 gap-1">
+                          {COMMON_EMOJIS.map((em) => (
+                            <button
+                              key={em}
+                              type="button"
+                              onClick={() => handleInsertEmoji(em)}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-lg transition-transform hover:scale-110 hover:bg-slate-100 dark:hover:bg-navy-800"
+                            >
+                              {em}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {isRecording ? (
                   <div className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300">

@@ -35,7 +35,9 @@ export function ProfilePage() {
   const [department, setDepartment] = useState(profile?.department ?? '');
   const [yearOfStudy, setYearOfStudy] = useState(profile?.year_of_study ?? '1st Year');
   const [phone, setPhone] = useState(profile?.phone ?? '');
-  const [bio, setBio] = useState(profile?.bio ?? '');
+  const [bio, setBio] = useState(
+    hasMeaningfulBio(profile?.bio) ? (profile?.bio ?? '') : ''
+  );
   const [busy, setBusy] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -48,7 +50,7 @@ export function ProfilePage() {
     setDepartment(profile.department ?? '');
     setYearOfStudy(profile.year_of_study ?? '1st Year');
     setPhone(profile.phone ?? '');
-    setBio(profile.bio ?? '');
+    setBio(hasMeaningfulBio(profile.bio) ? (profile.bio ?? '') : '');
     setUsernameStatus('idle');
   };
 
@@ -60,7 +62,7 @@ export function ProfilePage() {
     setDepartment(profile.department ?? '');
     setYearOfStudy(profile.year_of_study ?? '1st Year');
     setPhone(profile.phone ?? '');
-    setBio(profile.bio ?? '');
+    setBio(hasMeaningfulBio(profile.bio) ? (profile.bio ?? '') : '');
   }, [profile]);
 
   useEffect(() => {
@@ -157,7 +159,7 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <PageBackHeader title={t('nav.profile')} backTo="/dashboard" />
+      <PageBackHeader title={t('nav.profile')} backTo="/" />
 
       {msg && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
@@ -278,9 +280,15 @@ export function ProfilePage() {
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                 {t('profile.bioLabel')}
               </p>
-              <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">
-                {hasMeaningfulBio(profile?.bio) ? profile?.bio?.trim() : t('profile.noBio')}
-              </p>
+              {hasMeaningfulBio(profile?.bio) ? (
+                <p className="mt-1 whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">
+                  {profile?.bio?.trim()}
+                </p>
+              ) : (
+                <p className="mt-1 select-none text-xs italic text-slate-400/65 dark:text-slate-500/75">
+                  {t('profile.noBio')}
+                </p>
+              )}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -419,6 +427,7 @@ export function ProfilePage() {
                   rows={3}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
+                  placeholder={t('profile.noBio')}
                   className="uni-input"
                 />
               </div>

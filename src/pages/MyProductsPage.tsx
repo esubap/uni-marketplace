@@ -59,7 +59,7 @@ export function MyProductsPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
-      <PageBackHeader title={t('nav.myProducts')} backTo="/dashboard" />
+      <PageBackHeader title={t('nav.myProducts')} backTo="/" />
 
       <div className="flex justify-end">
         <Link to="/sell" className="uni-btn-primary text-xs">

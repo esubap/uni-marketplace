@@ -94,7 +94,7 @@ export function RequestsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-      <PageBackHeader title={t('nav.requests')} backTo="/dashboard" />
+      <PageBackHeader title={t('nav.requests')} backTo="/" />
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
