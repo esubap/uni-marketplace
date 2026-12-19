@@ -166,7 +166,8 @@ export function MessagesPage() {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
-  const [chatMatchIdx, setChatMatchIdx] = useState(0);
+  const [chatResultsVisible, setChatResultsVisible] = useState(true);
+  const [activeSearchMatchId, setActiveSearchMatchId] = useState<string | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [viewedUser, setViewedUser] = useState<UserProfile | null>(null);
   const [viewedProduct, setViewedProduct] = useState<ProductItem | null>(null);
@@ -352,7 +353,8 @@ export function MessagesPage() {
     setEmojiOpen(false);
     setChatSearchOpen(false);
     setChatSearchQuery('');
-    setChatMatchIdx(0);
+    setChatResultsVisible(true);
+    setActiveSearchMatchId(null);
   }, [activeId, mobileShowChat]);
 
   useEffect(() => {
@@ -1011,38 +1013,45 @@ export function MessagesPage() {
     return p.kind === 'text' || (p.kind === 'image' && Boolean(p.caption)) || p.kind === 'file';
   });
 
-  const chatMatchIds = (() => {
+  const chatSearchMatches = (() => {
     const q = chatSearchQuery.trim().toLowerCase();
-    if (!chatSearchOpen || !q) return [] as string[];
-    return messages
-      .filter((m) => {
-        const p = parseChatMessage(m.content);
-        if (p.kind === 'text') return p.text.toLowerCase().includes(q);
-        if (p.kind === 'image' && p.caption) return p.caption.toLowerCase().includes(q);
-        if (p.kind === 'file') return p.fileName.toLowerCase().includes(q);
-        return false;
-      })
-      .map((m) => m.id);
+    if (!chatSearchOpen || !q) return [] as Array<{ msg: ChatMessageItem; preview: string }>;
+    const hits: Array<{ msg: ChatMessageItem; preview: string }> = [];
+    for (const m of messages) {
+      const p = parseChatMessage(m.content);
+      const text =
+        p.kind === 'text'
+          ? p.text
+          : p.kind === 'image' && p.caption
+            ? p.caption
+            : p.kind === 'file'
+              ? p.fileName
+              : '';
+      if (text && text.toLowerCase().includes(q)) {
+        hits.push({ msg: m, preview: text });
+      }
+    }
+    return hits.reverse();
   })();
 
-  const activeSearchMatchId =
-    chatMatchIds.length > 0 ? chatMatchIds[chatMatchIdx % chatMatchIds.length] : null;
-
-  useEffect(() => {
-    if (!chatSearchQuery.trim() || chatMatchIds.length === 0) {
-      setChatMatchIdx(0);
-      return;
-    }
-    setChatMatchIdx(chatMatchIds.length - 1);
-  }, [chatSearchQuery, chatMatchIds.length]);
-
-  useEffect(() => {
-    if (!activeSearchMatchId) return;
-    messageRowRefs.current[activeSearchMatchId]?.scrollIntoView({
+  const jumpToChatMatch = (msgId: string) => {
+    setActiveSearchMatchId(msgId);
+    setChatResultsVisible(false);
+    messageRowRefs.current[msgId]?.scrollIntoView({
       behavior: 'smooth',
       block: 'center',
     });
-  }, [activeSearchMatchId]);
+  };
+
+  const stepChatMatch = (dir: -1 | 1) => {
+    if (chatSearchMatches.length === 0) return;
+    const currentIdx = chatSearchMatches.findIndex((h) => h.msg.id === activeSearchMatchId);
+    const nextIdx =
+      currentIdx === -1
+        ? 0
+        : (currentIdx + dir + chatSearchMatches.length) % chatSearchMatches.length;
+    jumpToChatMatch(chatSearchMatches[nextIdx].msg.id);
+  };
 
   const handleInsertEmoji = (emoji: string) => {
     const input = draftInputRef.current;
@@ -1301,7 +1310,10 @@ export function MessagesPage() {
                     const next = !prev;
                     if (!next) {
                       setChatSearchQuery('');
-                      setChatMatchIdx(0);
+                      setActiveSearchMatchId(null);
+                      setChatResultsVisible(true);
+                    } else {
+                      setChatResultsVisible(true);
                     }
                     return next;
                   });
@@ -1320,67 +1332,114 @@ export function MessagesPage() {
             </div>
             )}
 
-            {/* Expandable In-Chat Message Search Bar */}
+            {/* Expandable In-Chat Message Search Bar + Top Results List (No jumping while typing) */}
             {chatSearchOpen && !isSelectionMode && (
-              <div className="flex items-center gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-2 dark:border-navy-700 dark:bg-navy-850 sm:px-4">
-                <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    autoFocus
-                    value={chatSearchQuery}
-                    onChange={(e) => setChatSearchQuery(e.target.value)}
-                    placeholder={t('home.searchPlaceholder')}
-                    className="uni-input h-9 pl-9 pr-3 text-xs"
-                  />
+              <div className="border-b border-slate-200 bg-slate-50/95 dark:border-navy-700 dark:bg-navy-850">
+                <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
+                  <div className="relative min-w-0 flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={chatSearchQuery}
+                      onFocus={() => setChatResultsVisible(true)}
+                      onChange={(e) => {
+                        setChatSearchQuery(e.target.value);
+                        setChatResultsVisible(true);
+                        setActiveSearchMatchId(null);
+                      }}
+                      placeholder={t('home.searchPlaceholder')}
+                      className="uni-input h-9 pl-9 pr-3 text-xs"
+                    />
+                  </div>
+                  {chatSearchQuery.trim() && (
+                    <button
+                      type="button"
+                      onClick={() => setChatResultsVisible((p) => !p)}
+                      className="shrink-0 rounded-lg bg-slate-200/70 px-2 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-200 dark:bg-navy-800 dark:text-slate-300"
+                    >
+                      {chatSearchMatches.length}{' '}
+                      {chatSearchMatches.length === 1 ? 'match' : 'matches'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={chatSearchMatches.length === 0}
+                    onClick={() => stepChatMatch(-1)}
+                    aria-label="Newer match"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
+                  >
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={chatSearchMatches.length === 0}
+                    onClick={() => stepChatMatch(1)}
+                    aria-label="Older match"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
+                  >
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChatSearchOpen(false);
+                      setChatSearchQuery('');
+                      setActiveSearchMatchId(null);
+                      setChatResultsVisible(true);
+                    }}
+                    aria-label="Close search"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-navy-800"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                {chatSearchQuery.trim() && (
-                  <span className="shrink-0 text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                    {chatMatchIds.length > 0
-                      ? `${(chatMatchIdx % chatMatchIds.length) + 1}/${chatMatchIds.length}`
-                      : '0/0'}
-                  </span>
+
+                {chatSearchQuery.trim() && chatResultsVisible && (
+                  <div className="max-h-52 divide-y divide-slate-200/70 overflow-y-auto border-t border-slate-200/80 dark:divide-navy-700/70 dark:border-navy-700">
+                    {chatSearchMatches.length === 0 ? (
+                      <p className="px-4 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        No messages found.
+                      </p>
+                    ) : (
+                      chatSearchMatches.map(({ msg, preview }) => {
+                        const senderLabel =
+                          msg.sender_id === user?.id
+                            ? 'You'
+                            : activeConv?.other_user?.full_name ?? 'Student';
+                        const dateLabel = new Date(msg.created_at).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        });
+                        return (
+                          <button
+                            key={msg.id}
+                            type="button"
+                            onClick={() => jumpToChatMatch(msg.id)}
+                            className={cn(
+                              'flex w-full flex-col gap-0.5 px-3.5 py-2 text-left transition-colors hover:bg-teal-50/70 dark:hover:bg-navy-800 sm:px-4',
+                              activeSearchMatchId === msg.id && 'bg-teal-50 dark:bg-teal-500/15'
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="truncate text-[11px] font-extrabold text-teal-700 dark:text-teal-300">
+                                {senderLabel}
+                              </span>
+                              <span className="shrink-0 text-[10px] font-medium text-slate-400">
+                                {dateLabel}
+                              </span>
+                            </div>
+                            <p className="line-clamp-2 text-xs text-slate-700 dark:text-slate-200">
+                              {renderHighlightedText(preview, chatSearchQuery)}
+                            </p>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
                 )}
-                <button
-                  type="button"
-                  disabled={chatMatchIds.length === 0}
-                  onClick={() =>
-                    setChatMatchIdx((prev) =>
-                      chatMatchIds.length === 0
-                        ? 0
-                        : (prev - 1 + chatMatchIds.length) % chatMatchIds.length
-                    )
-                  }
-                  aria-label="Previous match"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
-                >
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={chatMatchIds.length === 0}
-                  onClick={() =>
-                    setChatMatchIdx((prev) =>
-                      chatMatchIds.length === 0 ? 0 : (prev + 1) % chatMatchIds.length
-                    )
-                  }
-                  aria-label="Next match"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 disabled:opacity-40 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setChatSearchOpen(false);
-                    setChatSearchQuery('');
-                    setChatMatchIdx(0);
-                  }}
-                  aria-label="Close search"
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-navy-800"
-                >
-                  <X className="h-4 w-4" />
-                </button>
               </div>
             )}
 

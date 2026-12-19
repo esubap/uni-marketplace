@@ -24,7 +24,6 @@ export function ProductsPage() {
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
   const [categoryId, setCategoryId] = useState<number>(Number(searchParams.get('cat') ?? '0'));
   const [condition, setCondition] = useState('');
-  const [locationFilter, setLocationFilter] = useState('');
   const [sort, setSort] = useState<'newest' | 'price_low' | 'price_high'>('newest');
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -49,7 +48,6 @@ export function ProductsPage() {
       search,
       categoryId,
       condition,
-      location: locationFilter,
       sort,
     })
       .then((list) => {
@@ -61,7 +59,7 @@ export function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [categoryId, condition, locationFilter, search, sort, user]);
+  }, [categoryId, condition, search, sort, user]);
 
   useEffect(() => {
     if (!user) {
@@ -86,7 +84,7 @@ export function ProductsPage() {
       <PageBackHeader title={t('nav.browse')} subtitle={t('app.tagline')} backTo="/" />
 
       {/* Filters Bar */}
-      <div className="uni-card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="uni-card space-y-2.5 p-3 sm:p-4 lg:grid lg:grid-cols-5 lg:gap-3 lg:space-y-0">
         <div className="relative lg:col-span-2">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -98,44 +96,42 @@ export function ProductsPage() {
           />
         </div>
 
-        <select
-          value={categoryId}
-          onChange={(e) => setCategoryId(Number(e.target.value))}
-          className="uni-input"
-        >
-          <option value={0}>{t('market.allCategories')}</option>
-          {categories.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {getLocalizedCategoryName(cat, i18n.language)}
-            </option>
-          ))}
-        </select>
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2.5 lg:col-span-3">
+          <select
+            value={categoryId}
+            onChange={(e) => setCategoryId(Number(e.target.value))}
+            className="uni-input min-w-0 truncate px-2 py-2 text-[11px] sm:px-3 sm:text-xs"
+          >
+            <option value={0}>{t('market.allCategories')}</option>
+            {categories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {getLocalizedCategoryName(cat, i18n.language)}
+              </option>
+            ))}
+          </select>
 
-        <select value={condition} onChange={(e) => setCondition(e.target.value)} className="uni-input">
-          <option value="">{t('market.allConditions')}</option>
-          <option value="Brand New">{translateCondition('Brand New', t)}</option>
-          <option value="Like New">{translateCondition('Like New', t)}</option>
-          <option value="Used">{translateCondition('Used', t)}</option>
-          <option value="Needs Repair">{translateCondition('Needs Repair', t)}</option>
-        </select>
+          <select
+            value={condition}
+            onChange={(e) => setCondition(e.target.value)}
+            className="uni-input min-w-0 truncate px-2 py-2 text-[11px] sm:px-3 sm:text-xs"
+          >
+            <option value="">{t('market.allConditions')}</option>
+            <option value="Brand New">{translateCondition('Brand New', t)}</option>
+            <option value="Like New">{translateCondition('Like New', t)}</option>
+            <option value="Used">{translateCondition('Used', t)}</option>
+            <option value="Needs Repair">{translateCondition('Needs Repair', t)}</option>
+          </select>
 
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as 'newest' | 'price_low' | 'price_high')}
-          className="uni-input"
-        >
-          <option value="newest">{t('market.sortNewest')}</option>
-          <option value="price_low">{t('market.sortPriceLow')}</option>
-          <option value="price_high">{t('market.sortPriceHigh')}</option>
-        </select>
-
-        <input
-          type="text"
-          value={locationFilter}
-          onChange={(e) => setLocationFilter(e.target.value)}
-          placeholder={t('market.locationFilterPlaceholder')}
-          className="uni-input sm:col-span-2 lg:col-span-5"
-        />
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as 'newest' | 'price_low' | 'price_high')}
+            className="uni-input min-w-0 truncate px-2 py-2 text-[11px] sm:px-3 sm:text-xs"
+          >
+            <option value="newest">{t('market.sortNewest')}</option>
+            <option value="price_low">{t('market.sortPriceLow')}</option>
+            <option value="price_high">{t('market.sortPriceHigh')}</option>
+          </select>
+        </div>
       </div>
 
       {!user ? (
