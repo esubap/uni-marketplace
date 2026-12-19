@@ -605,6 +605,75 @@ export async function editMessage(
   return data as ChatMessageItem;
 }
 
+function getLocalBlockedIds(blockerId: string): string[] {
+  try {
+    const raw = localStorage.getItem(`uni-blocked-${blockerId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function setLocalBlockedIds(blockerId: string, ids: string[]): void {
+  try {
+    localStorage.setItem(`uni-blocked-${blockerId}`, JSON.stringify([...new Set(ids)]));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function fetchBlockStatus(
+  otherUserId: string,
+  currentUserId: string
+): Promise<{ iBlockedThem: boolean; theyBlockedMe: boolean }> {
+  const localBlocked = getLocalBlockedIds(currentUserId).includes(otherUserId);
+  if (!supabase) {
+    return { iBlockedThem: localBlocked, theyBlockedMe: false };
+  }
+  const { data, error } = await supabase
+    .from('blocked_users')
+    .select('blocker_id, blocked_id')
+    .or(
+      `and(blocker_id.eq.${currentUserId},blocked_id.eq.${otherUserId}),and(blocker_id.eq.${otherUserId},blocked_id.eq.${currentUserId})`
+    );
+  if (error) {
+    return { iBlockedThem: localBlocked, theyBlockedMe: false };
+  }
+  const rows = (data ?? []) as Array<{ blocker_id: string; blocked_id: string }>;
+  return {
+    iBlockedThem: rows.some((r) => r.blocker_id === currentUserId) || localBlocked,
+    theyBlockedMe: rows.some((r) => r.blocker_id === otherUserId),
+  };
+}
+
+export async function blockUser(blockerId: string, blockedId: string): Promise<void> {
+  const currentLocal = getLocalBlockedIds(blockerId);
+  setLocalBlockedIds(blockerId, [...currentLocal, blockedId]);
+  if (!supabase) return;
+  const { error } = await supabase
+    .from('blocked_users')
+    .upsert({ blocker_id: blockerId, blocked_id: blockedId }, { onConflict: 'blocker_id,blocked_id' });
+  if (error && error.code !== '42P01') {
+    throw new Error(error.message);
+  }
+}
+
+export async function unblockUser(blockerId: string, blockedId: string): Promise<void> {
+  const nextLocal = getLocalBlockedIds(blockerId).filter((id) => id !== blockedId);
+  setLocalBlockedIds(blockerId, nextLocal);
+  if (!supabase) return;
+  const { error } = await supabase
+    .from('blocked_users')
+    .delete()
+    .eq('blocker_id', blockerId)
+    .eq('blocked_id', blockedId);
+  if (error && error.code !== '42P01') {
+    throw new Error(error.message);
+  }
+}
+
 export async function sendMessage(
   conversationId: string,
   senderId: string,

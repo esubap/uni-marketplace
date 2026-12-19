@@ -396,6 +396,31 @@ ALTER TABLE public.messages ADD COLUMN IF NOT EXISTS edited_at timestamptz;
 
 CREATE INDEX IF NOT EXISTS idx_messages_conv ON public.messages(conversation_id, created_at ASC);
 
+CREATE TABLE IF NOT EXISTS public.blocked_users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  blocker_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  blocked_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (blocker_id, blocked_id),
+  CHECK (blocker_id <> blocked_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_blocked_users_pair ON public.blocked_users(blocker_id, blocked_id);
+
+CREATE OR REPLACE FUNCTION public.is_blocked_between(p_user_a uuid, p_user_b uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.blocked_users b
+    WHERE (b.blocker_id = p_user_a AND b.blocked_id = p_user_b)
+       OR (b.blocker_id = p_user_b AND b.blocked_id = p_user_a)
+  );
+$$;
+
 CREATE OR REPLACE FUNCTION public.get_or_create_marketplace_conversation(
   p_product_id uuid,
   p_seller_id uuid
@@ -688,6 +713,7 @@ ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchase_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.blocked_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.reports ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
@@ -805,9 +831,26 @@ CREATE POLICY "Participants send messages"
     auth.uid() = sender_id
     AND EXISTS (
       SELECT 1 FROM public.conversations c
-      WHERE c.id = conversation_id AND auth.uid() IN (c.buyer_id, c.seller_id)
+      WHERE c.id = conversation_id
+        AND auth.uid() IN (c.buyer_id, c.seller_id)
+        AND NOT public.is_blocked_between(c.buyer_id, c.seller_id)
     )
   );
+
+DROP POLICY IF EXISTS "Users view own blocks" ON public.blocked_users;
+CREATE POLICY "Users view own blocks"
+  ON public.blocked_users FOR SELECT TO authenticated
+  USING (auth.uid() IN (blocker_id, blocked_id));
+
+DROP POLICY IF EXISTS "Users create own blocks" ON public.blocked_users;
+CREATE POLICY "Users create own blocks"
+  ON public.blocked_users FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = blocker_id AND blocker_id <> blocked_id);
+
+DROP POLICY IF EXISTS "Users remove own blocks" ON public.blocked_users;
+CREATE POLICY "Users remove own blocks"
+  ON public.blocked_users FOR DELETE TO authenticated
+  USING (auth.uid() = blocker_id);
 
 DROP POLICY IF EXISTS "Participants mark messages read" ON public.messages;
 CREATE POLICY "Participants mark messages read"

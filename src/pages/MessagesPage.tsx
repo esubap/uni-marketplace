@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   AtSign,
+  Ban,
   BookOpen,
   Camera,
   Check,
@@ -16,18 +17,21 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Flag,
   GraduationCap,
   Image as ImageIcon,
   Loader2,
   MapPin,
   MessageSquare,
   Mic,
+  MoreVertical,
   Package,
   Paperclip,
   Pencil,
   RotateCcw,
   Search,
   Send,
+  ShieldCheck,
   Smile,
   Tag,
   Trash2,
@@ -38,17 +42,22 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import {
+  blockUser,
   deleteMessagesBatch,
   editMessage,
+  fetchBlockStatus,
   fetchConversationsForUser,
   fetchMessages,
   fetchProducts,
   fetchPublicProfilesByIds,
   markConversationMessagesRead,
   sendMessage,
+  submitReport,
+  unblockUser,
   uploadChatDocument,
   uploadChatImage,
   uploadChatVideo,
@@ -164,6 +173,18 @@ export function MessagesPage() {
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const [blockStatus, setBlockStatus] = useState<{ iBlockedThem: boolean; theyBlockedMe: boolean }>({
+    iBlockedThem: false,
+    theyBlockedMe: false,
+  });
+  const [blockConfirmOpen, setBlockConfirmOpen] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+  const [clearChatConfirmOpen, setClearChatConfirmOpen] = useState(false);
+  const [clearChatBusy, setClearChatBusy] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
   const [chatSearchOpen, setChatSearchOpen] = useState(false);
   const [chatSearchQuery, setChatSearchQuery] = useState('');
   const [chatResultsVisible, setChatResultsVisible] = useState(true);
@@ -233,6 +254,7 @@ export function MessagesPage() {
   const [showScrollDown, setShowScrollDown] = useState(false);
   const attachRef = useRef<HTMLDivElement | null>(null);
   const emojiRef = useRef<HTMLDivElement | null>(null);
+  const chatMenuRef = useRef<HTMLDivElement | null>(null);
   const messageRowRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -292,18 +314,26 @@ export function MessagesPage() {
   }, [stagedMedia]);
 
   useEffect(() => {
-    if (!attachOpen && !emojiOpen) return;
-    const onOutside = (e: MouseEvent) => {
-      if (attachOpen && attachRef.current && !attachRef.current.contains(e.target as Node)) {
+    if (!attachOpen && !emojiOpen && !chatMenuOpen) return;
+    const onOutside = (e: MouseEvent | TouchEvent) => {
+      const target = e.target as Node;
+      if (attachOpen && attachRef.current && !attachRef.current.contains(target)) {
         setAttachOpen(false);
       }
-      if (emojiOpen && emojiRef.current && !emojiRef.current.contains(e.target as Node)) {
+      if (emojiOpen && emojiRef.current && !emojiRef.current.contains(target)) {
         setEmojiOpen(false);
+      }
+      if (chatMenuOpen && chatMenuRef.current && !chatMenuRef.current.contains(target)) {
+        setChatMenuOpen(false);
       }
     };
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
-  }, [attachOpen, emojiOpen]);
+    document.addEventListener('touchstart', onOutside);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('touchstart', onOutside);
+    };
+  }, [attachOpen, emojiOpen, chatMenuOpen]);
 
   useEffect(() => {
     if (!modeToast) return;
@@ -351,6 +381,10 @@ export function MessagesPage() {
     setPendingDeleteIds(null);
     setForwardMsgs(null);
     setEmojiOpen(false);
+    setChatMenuOpen(false);
+    setBlockConfirmOpen(false);
+    setClearChatConfirmOpen(false);
+    setReportModalOpen(false);
     setChatSearchOpen(false);
     setChatSearchQuery('');
     setChatResultsVisible(true);
@@ -855,6 +889,95 @@ export function MessagesPage() {
   const activeConv = conversations.find((c) => c.id === activeId);
 
   useEffect(() => {
+    const otherId = activeConv?.other_user?.id;
+    if (!user?.id || !otherId) {
+      setBlockStatus({ iBlockedThem: false, theyBlockedMe: false });
+      return;
+    }
+    let cancelled = false;
+    void fetchBlockStatus(otherId, user.id).then((status) => {
+      if (!cancelled) setBlockStatus(status);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeConv?.other_user?.id, user?.id, messages.length]);
+
+  const handleToggleBlockConfirm = async () => {
+    const otherUser = activeConv?.other_user;
+    if (!user || !otherUser) return;
+    setBlockBusy(true);
+    setErrMsg(null);
+    try {
+      if (blockStatus.iBlockedThem) {
+        await unblockUser(user.id, otherUser.id);
+        setBlockStatus((prev) => ({ ...prev, iBlockedThem: false }));
+        setModeToast(`Unblocked ${otherUser.full_name}`);
+      } else {
+        await blockUser(user.id, otherUser.id);
+        setBlockStatus((prev) => ({ ...prev, iBlockedThem: true }));
+        setModeToast(`Blocked ${otherUser.full_name}`);
+      }
+      setBlockConfirmOpen(false);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      setBlockConfirmOpen(false);
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
+  const handleConfirmClearChat = async () => {
+    if (!user || messages.length === 0) {
+      setClearChatConfirmOpen(false);
+      return;
+    }
+    setClearChatBusy(true);
+    setErrMsg(null);
+    try {
+      await deleteMessagesBatch(
+        messages.map((m) => m.id),
+        user.id,
+        false
+      );
+      setMessages([]);
+      setSelectedIds(new Set());
+      setEditingMsg(null);
+      setClearChatConfirmOpen(false);
+      setModeToast('Chat history cleared');
+      void loadConversations();
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      setClearChatConfirmOpen(false);
+    } finally {
+      setClearChatBusy(false);
+    }
+  };
+
+  const handleSubmitChatReport = async (e: FormEvent) => {
+    e.preventDefault();
+    const otherUser = activeConv?.other_user;
+    if (!user || !otherUser || reportReason.trim().length < 3) return;
+    setReportBusy(true);
+    setErrMsg(null);
+    try {
+      await submitReport({
+        reporterId: user.id,
+        reportedUserId: otherUser.id,
+        productId: activeConv?.product_id ?? null,
+        reason: reportReason.trim(),
+      });
+      setReportReason('');
+      setReportModalOpen(false);
+      setModeToast('Report submitted to Admin');
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+    } finally {
+      setReportBusy(false);
+    }
+  };
+
+  useEffect(() => {
     const missingIds = [
       ...new Set(
         messages
@@ -1303,32 +1426,123 @@ export function MessagesPage() {
                   </div>
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setChatSearchOpen((prev) => {
-                    const next = !prev;
-                    if (!next) {
-                      setChatSearchQuery('');
-                      setActiveSearchMatchId(null);
-                      setChatResultsVisible(true);
-                    } else {
-                      setChatResultsVisible(true);
-                    }
-                    return next;
-                  });
-                }}
-                aria-label="Search messages"
-                title={t('home.searchPlaceholder')}
-                className={cn(
-                  'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                  chatSearchOpen
-                    ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
-                    : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
-                )}
-              >
-                <Search className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatMenuOpen(false);
+                    setChatSearchOpen((prev) => {
+                      const next = !prev;
+                      if (!next) {
+                        setChatSearchQuery('');
+                        setActiveSearchMatchId(null);
+                        setChatResultsVisible(true);
+                      } else {
+                        setChatResultsVisible(true);
+                      }
+                      return next;
+                    });
+                  }}
+                  aria-label="Search messages"
+                  title={t('home.searchPlaceholder')}
+                  className={cn(
+                    'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                    chatSearchOpen
+                      ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                      : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                  )}
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+
+                {/* Telegram-Style Vertical 3-Dot Menu (View Profile, Clear History, Report, Block User) */}
+                <div ref={chatMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setChatMenuOpen((prev) => !prev)}
+                    aria-label="Chat options"
+                    title="Options"
+                    className={cn(
+                      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors',
+                      chatMenuOpen
+                        ? 'border-teal-500 bg-teal-50 text-teal-600 dark:bg-teal-500/20 dark:text-teal-300'
+                        : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700'
+                    )}
+                  >
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+
+                  {chatMenuOpen && (
+                    <div className="absolute right-0 top-10 z-40 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-2xl dark:border-navy-700 dark:bg-navy-900">
+                      {activeConv?.other_user && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setChatMenuOpen(false);
+                            setViewedUser(activeConv.other_user!);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                        >
+                          <User className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                          <span>View Profile</span>
+                        </button>
+                      )}
+                      {messages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setChatMenuOpen(false);
+                            setClearChatConfirmOpen(true);
+                          }}
+                          className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                        >
+                          <Trash2 className="h-4 w-4 text-amber-500" />
+                          <span>Clear History</span>
+                        </button>
+                      )}
+                      {activeConv?.other_user && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChatMenuOpen(false);
+                              setReportReason('');
+                              setReportModalOpen(true);
+                            }}
+                            className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-bold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-navy-800"
+                          >
+                            <Flag className="h-4 w-4 text-orange-500" />
+                            <span>Report User</span>
+                          </button>
+                          <div className="my-1 border-t border-slate-100 dark:border-navy-800" />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setChatMenuOpen(false);
+                              setBlockConfirmOpen(true);
+                            }}
+                            className={cn(
+                              'flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-xs font-extrabold',
+                              blockStatus.iBlockedThem
+                                ? 'text-emerald-600 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-500/10'
+                                : 'text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15'
+                            )}
+                          >
+                            {blockStatus.iBlockedThem ? (
+                              <ShieldCheck className="h-4 w-4" />
+                            ) : (
+                              <Ban className="h-4 w-4" />
+                            )}
+                            <span>
+                              {blockStatus.iBlockedThem ? 'Unblock User' : 'Block User'}
+                            </span>
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
             )}
 
@@ -1799,8 +2013,28 @@ export function MessagesPage() {
               </div>
             )}
 
-            {/* Telegram-style Staged Recording Preview (waiting for user to tap Send or Discard) */}
-            {stagedMedia ? (
+            {/* Blocked Banner OR Staged Recording Preview OR Main Composer Bar */}
+            {blockStatus.iBlockedThem ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-rose-50/70 px-4 py-3 text-xs dark:border-navy-700 dark:bg-rose-500/10">
+                <span className="flex items-center gap-2 font-bold text-rose-700 dark:text-rose-300">
+                  <Ban className="h-4 w-4 shrink-0" />
+                  <span>
+                    You blocked {activeConv?.other_user?.full_name ?? 'this user'}.
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setBlockConfirmOpen(true)}
+                  className="rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-extrabold text-white transition-colors hover:bg-emerald-700"
+                >
+                  Unblock User
+                </button>
+              </div>
+            ) : blockStatus.theyBlockedMe ? (
+              <div className="border-t border-slate-200 bg-slate-100 px-4 py-3 text-center text-xs font-bold text-slate-500 dark:border-navy-700 dark:bg-navy-850 dark:text-slate-400">
+                You cannot send messages to this user.
+              </div>
+            ) : stagedMedia ? (
               <div className="flex min-w-0 items-center gap-2 border-t border-slate-200 p-2.5 dark:border-navy-700 sm:p-3">
                 <button
                   type="button"
@@ -2065,6 +2299,95 @@ export function MessagesPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Block / Unblock User Confirmation */}
+      <ConfirmModal
+        open={blockConfirmOpen}
+        title={
+          blockStatus.iBlockedThem
+            ? `Unblock ${activeConv?.other_user?.full_name ?? 'User'}?`
+            : `Block ${activeConv?.other_user?.full_name ?? 'User'}?`
+        }
+        message={
+          blockStatus.iBlockedThem
+            ? `Are you sure you want to unblock ${activeConv?.other_user?.full_name ?? 'this user'}? They will be able to message you again.`
+            : `Are you sure you want to block ${activeConv?.other_user?.full_name ?? 'this user'}? You will no longer receive messages from this user until you unblock them.`
+        }
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        variant={blockStatus.iBlockedThem ? 'primary' : 'danger'}
+        busy={blockBusy}
+        onCancel={() => setBlockConfirmOpen(false)}
+        onConfirm={() => void handleToggleBlockConfirm()}
+      />
+
+      {/* Clear Chat History Confirmation */}
+      <ConfirmModal
+        open={clearChatConfirmOpen}
+        title="Clear Chat History?"
+        message="Are you sure you want to clear all messages in this chat for yourself?"
+        confirmLabel={t('common.yes')}
+        cancelLabel={t('common.no')}
+        variant="danger"
+        busy={clearChatBusy}
+        onCancel={() => setClearChatConfirmOpen(false)}
+        onConfirm={() => void handleConfirmClearChat()}
+      />
+
+      {/* Report User Modal */}
+      {reportModalOpen && (
+        <div
+          onClick={() => {
+            if (!reportBusy) setReportModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+        >
+          <form
+            onSubmit={handleSubmitChatReport}
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="uni-card w-full max-w-sm space-y-4 p-5 shadow-2xl"
+          >
+            <div className="space-y-1">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                Report {activeConv?.other_user?.full_name ?? 'User'}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Tell the administrator why you are reporting this user.
+              </p>
+            </div>
+            <textarea
+              required
+              minLength={3}
+              rows={3}
+              autoFocus
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              placeholder="Write the reason..."
+              className="uni-input"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={reportBusy}
+                onClick={() => setReportModalOpen(false)}
+                className="uni-btn-secondary px-4 py-2 text-xs"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={reportBusy || reportReason.trim().length < 3}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {reportBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Submit Report</span>
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
