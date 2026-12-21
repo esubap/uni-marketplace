@@ -21,6 +21,7 @@ import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
+  checkPhoneAvailable,
   checkUsernameAvailable,
   resendSignupOtp,
   sendPasswordResetOtp,
@@ -34,13 +35,20 @@ import {
 import { supabase } from '@/services/supabase';
 import type { LanguageCode } from '@/types';
 import { cn } from '@/utils/cn';
+import { validateEthiopianPhone } from '@/utils/phone';
 import { validateUsername } from '@/utils/username';
 
 type AuthMode = 'login' | 'register' | 'verify-otp' | 'forgot' | 'reset-otp';
 
 export function AuthPage() {
   const { t, i18n } = useTranslation();
-  const { user, loading: authLoading, refreshProfile } = useAuth();
+  const {
+    user,
+    loading: authLoading,
+    accountNotice,
+    clearAccountNotice,
+    refreshProfile,
+  } = useAuth();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -95,6 +103,10 @@ export function AuthPage() {
   const [department, setDepartment] = useState('');
   const [yearOfStudy, setYearOfStudy] = useState('1st Year');
   const [phone, setPhone] = useState('');
+  const [phoneStatus, setPhoneStatus] = useState<
+    'idle' | 'invalid' | 'checking' | 'available' | 'taken'
+  >('idle');
+  const [phoneHintError, setPhoneHintError] = useState<string | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -162,6 +174,48 @@ export function AuthPage() {
     };
   }, [mode, t, username]);
 
+  useEffect(() => {
+    if (mode !== 'register') return;
+    if (!phone.trim()) {
+      setPhoneStatus('idle');
+      setPhoneHintError(null);
+      return;
+    }
+
+    const phoneCheck = validateEthiopianPhone(phone);
+    if (!phoneCheck.valid) {
+      setPhoneStatus('invalid');
+      setPhoneHintError(t('auth.phoneInvalid'));
+      return;
+    }
+
+    let active = true;
+    setPhoneStatus('checking');
+    setPhoneHintError(null);
+
+    const timer = window.setTimeout(() => {
+      void checkPhoneAvailable(phoneCheck.normalized)
+        .then((isFree) => {
+          if (!active) return;
+          if (isFree) {
+            setPhoneStatus('available');
+            setPhoneHintError(null);
+          } else {
+            setPhoneStatus('taken');
+            setPhoneHintError(t('auth.phoneTaken'));
+          }
+        })
+        .catch(() => {
+          if (active) setPhoneStatus('idle');
+        });
+    }, 350);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mode, phone, t]);
+
   // OTP state
   const [pendingEmail, setPendingEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
@@ -171,6 +225,7 @@ export function AuthPage() {
   const switchMode = (next: AuthMode) => {
     setErrorMsg(null);
     setSuccessMsg(null);
+    clearAccountNotice();
     setPasswordError(false);
     setOtpError(false);
     setOtpResentInline(false);
@@ -197,11 +252,12 @@ export function AuthPage() {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+    clearAccountNotice();
     setPasswordError(false);
     setBusy(true);
     try {
       await signInWithEmail(email, password);
-      await refreshProfile();
+      await refreshProfile(true);
       navigate(nextPath, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -235,6 +291,15 @@ export function AuthPage() {
       return;
     }
 
+    const phoneCheck = validateEthiopianPhone(phone);
+    if (!phoneCheck.valid) {
+      setPhoneStatus('invalid');
+      const phoneErr = t('auth.phoneInvalid');
+      setPhoneHintError(phoneErr);
+      setErrorMsg(phoneErr);
+      return;
+    }
+
     if (password.length < 6) {
       setPasswordError(true);
       setPassword('');
@@ -256,11 +321,21 @@ export function AuthPage() {
 
     setBusy(true);
     try {
-      const isFree = await checkUsernameAvailable(username);
+      const [isFree, phoneFree] = await Promise.all([
+        checkUsernameAvailable(username),
+        checkPhoneAvailable(phoneCheck.normalized),
+      ]);
       if (!isFree) {
         setUsernameStatus('taken');
         setUsernameHintError(t('auth.usernameTaken'));
         setErrorMsg(t('auth.usernameTaken'));
+        setBusy(false);
+        return;
+      }
+      if (!phoneFree) {
+        setPhoneStatus('taken');
+        setPhoneHintError(t('auth.phoneTaken'));
+        setErrorMsg(t('auth.phoneTaken'));
         setBusy(false);
         return;
       }
@@ -271,7 +346,7 @@ export function AuthPage() {
         username,
         department,
         yearOfStudy,
-        phone,
+        phone: phoneCheck.normalized,
         email,
         password,
         preferredLanguage: lang,
@@ -292,7 +367,7 @@ export function AuthPage() {
             await uploadOwnAvatar(sess.user.id, avatarFile).catch(() => undefined);
           }
         }
-        await refreshProfile();
+        await refreshProfile(true);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
@@ -321,12 +396,13 @@ export function AuthPage() {
         const { data: sess } = await supabase.auth.getUser();
         if (sess.user) {
           if (fullName.trim() && username.trim()) {
+            const normalizedPhone = validateEthiopianPhone(phone).normalized;
             await updateOwnProfile(sess.user.id, {
               full_name: fullName.trim(),
               username: username.trim(),
               department: department.trim(),
               year_of_study: yearOfStudy,
-              phone: phone.trim(),
+              phone: normalizedPhone,
             }).catch(() => undefined);
           }
           if (avatarFile) {
@@ -334,7 +410,7 @@ export function AuthPage() {
           }
         }
       }
-      await refreshProfile();
+      await refreshProfile(true);
       navigate(nextPath, { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
@@ -482,13 +558,13 @@ export function AuthPage() {
         </div>
 
         <div className="space-y-4 p-6">
-          {errorMsg && (
+          {(errorMsg || accountNotice) && (
             <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold leading-snug text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
-              {errorMsg}
+              {errorMsg ?? accountNotice}
             </div>
           )}
 
-          {successMsg && !errorMsg && (
+          {successMsg && !errorMsg && !accountNotice && (
             <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-semibold leading-snug text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               <span>{successMsg}</span>
@@ -711,11 +787,40 @@ export function AuthPage() {
                       type="tel"
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setErrorMsg(null);
+                      }}
                       placeholder={t('auth.phonePlaceholder')}
-                      className="uni-input pl-10"
+                      className={cn(
+                        'uni-input pl-10 pr-9',
+                        (phoneStatus === 'invalid' || phoneStatus === 'taken') &&
+                          'border-rose-500 ring-2 ring-rose-500/20 focus:border-rose-500',
+                        phoneStatus === 'available' &&
+                          'border-emerald-500 ring-2 ring-emerald-500/20 focus:border-emerald-500'
+                      )}
                     />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                      {phoneStatus === 'checking' && (
+                        <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
+                      )}
+                      {phoneStatus === 'available' && (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      )}
+                      {(phoneStatus === 'invalid' || phoneStatus === 'taken') && (
+                        <AlertCircle className="h-4 w-4 text-rose-500" />
+                      )}
+                    </span>
                   </div>
+                  {(phoneStatus === 'invalid' || phoneStatus === 'taken') && phoneHintError ? (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                      {phoneHintError}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                      {t('auth.phoneHint')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-2">

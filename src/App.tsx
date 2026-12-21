@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Loader2 } from 'lucide-react';
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ProtectedRoute } from '@/components/common/ProtectedRoute';
-import { AuthProvider } from '@/contexts/AuthContext';
+import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { MainLayout } from '@/layouts/MainLayout';
 
@@ -55,6 +55,20 @@ function ScrollToTop() {
   return null;
 }
 
+function AccountGuard() {
+  const { accountNotice, user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (accountNotice && !user && location.pathname !== '/auth') {
+      navigate('/auth?mode=login', { replace: true });
+    }
+  }, [accountNotice, location.pathname, navigate, user]);
+
+  return null;
+}
+
 function PageLoader() {
   return (
     <div className="flex min-h-[45vh] items-center justify-center">
@@ -70,6 +84,7 @@ export default function App() {
         <AuthProvider>
         <BrowserRouter>
           <ScrollToTop />
+          <AccountGuard />
           <MainLayout>
               <ErrorBoundary>
                 <Suspense fallback={<PageLoader />}>

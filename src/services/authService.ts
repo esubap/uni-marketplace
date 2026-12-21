@@ -1,6 +1,7 @@
 import { supabase } from '@/services/supabase';
 import type { LanguageCode, RegisterPayload, ThemeMode, UserProfile } from '@/types';
 import { compressImageToWebp, validateImageFile } from '@/utils/image';
+import { validateEthiopianPhone } from '@/utils/phone';
 import { validateUsername } from '@/utils/username';
 
 function requireClient() {
@@ -30,6 +31,26 @@ export async function checkUsernameAvailable(
   return Boolean(data);
 }
 
+export async function checkPhoneAvailable(
+  rawPhone: string,
+  excludeUserId?: string
+): Promise<boolean> {
+  const check = validateEthiopianPhone(rawPhone);
+  if (!check.valid) return false;
+  if (!supabase) return true;
+
+  const { data, error } = await supabase.rpc('check_phone_available', {
+    p_phone: check.normalized,
+    p_exclude_user_id: excludeUserId ?? null,
+  });
+
+  if (error) {
+    console.warn('Phone availability RPC fallback:', error.message);
+    return true;
+  }
+  return Boolean(data);
+}
+
 export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOtp: boolean }> {
   const client = requireClient();
   const cleanUsername = payload.username.trim();
@@ -38,9 +59,22 @@ export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOt
     throw new Error('Please choose a valid username (3-30 characters, no spaces).');
   }
 
-  const available = await checkUsernameAvailable(cleanUsername);
+  const phoneCheck = validateEthiopianPhone(payload.phone);
+  if (!phoneCheck.valid) {
+    throw new Error(
+      'Invalid phone number. Please enter a valid 10-digit Ethiopian number (09..., 07..., +2519..., or +2517...) and try another one.'
+    );
+  }
+
+  const [available, phoneAvailable] = await Promise.all([
+    checkUsernameAvailable(cleanUsername),
+    checkPhoneAvailable(phoneCheck.normalized),
+  ]);
   if (!available) {
     throw new Error('This username is already taken. Please choose a different username.');
+  }
+  if (!phoneAvailable) {
+    throw new Error('This phone number is already registered. Please try another one.');
   }
 
   const { data, error } = await client.auth.signUp({
@@ -52,7 +86,7 @@ export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOt
         username: cleanUsername,
         department: payload.department.trim(),
         year_of_study: payload.yearOfStudy,
-        phone: payload.phone.trim(),
+        phone: phoneCheck.normalized,
         preferred_language: payload.preferredLanguage,
         preferred_theme: payload.preferredTheme,
       },
@@ -90,12 +124,33 @@ export async function resendSignupOtp(email: string): Promise<void> {
 
 export async function signInWithEmail(email: string, password: string): Promise<void> {
   const client = requireClient();
-  const { error } = await client.auth.signInWithPassword({
+  const { data, error } = await client.auth.signInWithPassword({
     email: email.trim(),
     password,
   });
   if (error) {
     throw new Error(error.message);
+  }
+
+  if (data.user) {
+    const { data: prof } = await client
+      .from('profiles')
+      .select('id, status')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (!prof) {
+      await client.auth.signOut({ scope: 'local' });
+      throw new Error('This account has been removed or is not activated.');
+    }
+    if (prof.status === 'banned') {
+      await client.auth.signOut({ scope: 'local' });
+      throw new Error('Your account has been banned by an administrator. Contact sesuba21@gmail.com for assistance.');
+    }
+    if (prof.status === 'suspended') {
+      await client.auth.signOut({ scope: 'local' });
+      throw new Error('Your account has been suspended by an administrator. Contact sesuba21@gmail.com for assistance.');
+    }
   }
 }
 
@@ -174,9 +229,9 @@ async function buildFallbackUsername(email: string, userId: string): Promise<str
 
 export async function ensureProfileForUser(userId: string): Promise<UserProfile | null> {
   if (!supabase) return null;
-  const { data: authData } = await supabase.auth.getUser();
+  const { data: authData, error: authErr } = await supabase.auth.getUser();
   const authUser = authData.user;
-  if (!authUser || authUser.id !== userId) return null;
+  if (authErr || !authUser || authUser.id !== userId || !authUser.email_confirmed_at) return null;
 
   const meta = (authUser.user_metadata ?? {}) as Record<string, string | undefined>;
   const email = authUser.email ?? '';
@@ -185,6 +240,8 @@ export async function ensureProfileForUser(userId: string): Promise<UserProfile 
     ? metaUsername
     : await buildFallbackUsername(email, userId);
 
+  const phoneCheck = validateEthiopianPhone(meta.phone ?? '');
+
   const row = {
     id: userId,
     full_name: meta.full_name?.trim() || email.split('@')[0] || 'Student',
@@ -192,7 +249,7 @@ export async function ensureProfileForUser(userId: string): Promise<UserProfile 
     department: meta.department?.trim() || '',
     year_of_study: meta.year_of_study?.trim() || '1st Year',
     email,
-    phone: meta.phone?.trim() || '',
+    phone: phoneCheck.valid ? phoneCheck.normalized : '',
     role: email.toLowerCase() === 'sesuba21@gmail.com' ? 'admin' : 'student',
     status: 'active',
     preferred_language: meta.preferred_language === 'am' || meta.preferred_language === 'om' ? meta.preferred_language : 'en',
@@ -209,7 +266,10 @@ export async function ensureProfileForUser(userId: string): Promise<UserProfile 
   return data as UserProfile;
 }
 
-export async function fetchProfileById(userId: string): Promise<UserProfile | null> {
+export async function fetchProfileById(
+  userId: string,
+  allowCreateFallback = false
+): Promise<UserProfile | null> {
   if (!supabase) return null;
   const { data, error } = await supabase
     .from('profiles')
@@ -219,6 +279,9 @@ export async function fetchProfileById(userId: string): Promise<UserProfile | nu
 
   if (!error && data) {
     return data as UserProfile;
+  }
+  if (!allowCreateFallback) {
+    return null;
   }
   return ensureProfileForUser(userId);
 }
@@ -237,6 +300,22 @@ export async function updateOwnProfile(
   }>
 ): Promise<UserProfile> {
   const client = requireClient();
+  const nextUpdates = { ...updates };
+
+  if (nextUpdates.phone !== undefined) {
+    const phoneCheck = validateEthiopianPhone(nextUpdates.phone);
+    if (!phoneCheck.valid) {
+      throw new Error(
+        'Invalid phone number. Please enter a valid 10-digit Ethiopian number (09..., 07..., +2519..., or +2517...) and try another one.'
+      );
+    }
+    const phoneAvailable = await checkPhoneAvailable(phoneCheck.normalized, userId);
+    if (!phoneAvailable) {
+      throw new Error('This phone number is already registered. Please try another one.');
+    }
+    nextUpdates.phone = phoneCheck.normalized;
+  }
+
   const { data: existing } = await client
     .from('profiles')
     .select('id')
@@ -249,7 +328,7 @@ export async function updateOwnProfile(
 
   const { data, error } = await client
     .from('profiles')
-    .update(updates)
+    .update(nextUpdates)
     .eq('id', userId)
     .select('*')
     .maybeSingle();

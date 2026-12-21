@@ -17,8 +17,9 @@ import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
-import { checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
+import { checkPhoneAvailable, checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
 import { cn } from '@/utils/cn';
+import { validateEthiopianPhone } from '@/utils/phone';
 import { hasMeaningfulBio, isSuperAdminEmail } from '@/utils/profile';
 import { validateUsername } from '@/utils/username';
 
@@ -106,12 +107,26 @@ export function ProfilePage() {
       return;
     }
 
+    const phoneCheck = validateEthiopianPhone(phone);
+    if (!phoneCheck.valid) {
+      setErrMsg(t('auth.phoneInvalid'));
+      return;
+    }
+
     setBusy(true);
     try {
-      const isFree = await checkUsernameAvailable(username, user.id);
+      const [isFree, phoneFree] = await Promise.all([
+        checkUsernameAvailable(username, user.id),
+        checkPhoneAvailable(phoneCheck.normalized, user.id),
+      ]);
       if (!isFree) {
         setUsernameStatus('taken');
         setErrMsg(t('auth.usernameTaken'));
+        setBusy(false);
+        return;
+      }
+      if (!phoneFree) {
+        setErrMsg(t('auth.phoneTaken'));
         setBusy(false);
         return;
       }
@@ -121,7 +136,7 @@ export function ProfilePage() {
         username: username.trim(),
         department,
         year_of_study: yearOfStudy,
-        phone,
+        phone: phoneCheck.normalized,
         bio: bio.trim() || null,
       });
       await refreshProfile();
@@ -415,13 +430,18 @@ export function ProfilePage() {
                 </select>
               </div>
               <div className="sm:col-span-2">
-                <label className="mb-1 block text-xs font-bold">{t('auth.phoneLabel')}</label>
+                <label className="mb-1 block text-xs font-bold">{t('auth.phoneLabel')} *</label>
                 <input
                   type="tel"
+                  required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
+                  placeholder={t('auth.phonePlaceholder')}
                   className="uni-input"
                 />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {t('auth.phoneHint')}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-bold">{t('profile.bioLabel')}</label>

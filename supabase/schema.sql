@@ -80,6 +80,113 @@ $$;
 REVOKE ALL ON FUNCTION public.check_username_available(text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.check_username_available(text, uuid) TO anon, authenticated;
 
+-- Ethiopian Mobile Number Normalization, Validation & Uniqueness (09/07 10-digit or +2519/+2517)
+CREATE OR REPLACE FUNCTION public.normalize_ethiopian_phone(p_phone text)
+RETURNS text
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  v_clean text := regexp_replace(trim(coalesce(p_phone, '')), '[\s\-()]', '', 'g');
+BEGIN
+  IF v_clean LIKE '+251%' THEN
+    RETURN '0' || substr(v_clean, 5);
+  ELSIF v_clean LIKE '251%' AND char_length(v_clean) = 12 THEN
+    RETURN '0' || substr(v_clean, 4);
+  END IF;
+  RETURN v_clean;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_valid_ethiopian_phone(p_phone text)
+RETURNS boolean
+LANGUAGE plpgsql
+IMMUTABLE
+AS $$
+DECLARE
+  v_norm text := public.normalize_ethiopian_phone(p_phone);
+  v_after_zero text;
+  v_tail text;
+BEGIN
+  IF v_norm !~ '^0[79][0-9]{8}$' THEN
+    RETURN false;
+  END IF;
+  v_after_zero := substr(v_norm, 2);
+  v_tail := substr(v_norm, 3);
+  IF v_after_zero ~ '^([0-9])\1{8}$' OR v_tail ~ '^([0-9])\1{7}$' THEN
+    RETURN false;
+  END IF;
+  IF v_tail IN ('01234567', '12345678', '23456789', '87654321', '98765432', '01010101', '10101010') THEN
+    RETURN false;
+  END IF;
+  RETURN true;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.check_phone_available(
+  p_phone text,
+  p_exclude_user_id uuid DEFAULT NULL
+)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public, auth
+AS $$
+DECLARE
+  v_norm text := public.normalize_ethiopian_phone(p_phone);
+BEGIN
+  IF NOT public.is_valid_ethiopian_phone(v_norm) THEN
+    RETURN false;
+  END IF;
+
+  RETURN NOT EXISTS (
+    SELECT 1
+    FROM public.profiles p
+    WHERE public.normalize_ethiopian_phone(p.phone) = v_norm
+      AND (p_exclude_user_id IS NULL OR p.id <> p_exclude_user_id)
+  );
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.check_phone_available(text, uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.check_phone_available(text, uuid) TO anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.guard_profile_phone()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_norm text := public.normalize_ethiopian_phone(NEW.phone);
+BEGIN
+  NEW.phone := v_norm;
+
+  IF lower(coalesce(NEW.email, '')) = 'sesuba21@gmail.com' AND v_norm = '' THEN
+    RETURN NEW;
+  END IF;
+
+  IF NOT public.is_valid_ethiopian_phone(v_norm) THEN
+    RAISE EXCEPTION 'Invalid phone number. Please enter a valid 10-digit Ethiopian number (09..., 07..., +2519..., or +2517...).';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.profiles p
+    WHERE public.normalize_ethiopian_phone(p.phone) = v_norm
+      AND p.id <> NEW.id
+  ) THEN
+    RAISE EXCEPTION 'This phone number is already registered. Please try another one.';
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_profiles_validate_phone ON public.profiles;
+CREATE TRIGGER trg_profiles_validate_phone
+  BEFORE INSERT OR UPDATE OF phone ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.guard_profile_phone();
+
 DROP TRIGGER IF EXISTS trg_profiles_updated_at ON public.profiles;
 CREATE TRIGGER trg_profiles_updated_at
   BEFORE UPDATE ON public.profiles
@@ -240,7 +347,7 @@ BEGIN
     coalesce(trim(v_meta ->> 'department'), ''),
     coalesce(nullif(trim(v_meta ->> 'year_of_study'), ''), '1st Year'),
     coalesce(NEW.email, ''),
-    coalesce(trim(v_meta ->> 'phone'), ''),
+    public.normalize_ethiopian_phone(v_meta ->> 'phone'),
     v_role,
     'active',
     CASE WHEN (v_meta ->> 'preferred_language') IN ('en', 'am', 'om') THEN (v_meta ->> 'preferred_language') ELSE 'en' END,
@@ -650,9 +757,10 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
+  DECLARE
   v_target_email text;
   v_target_role text;
+  v_prev_status text;
 BEGIN
   IF NOT public.is_admin() THEN
     RAISE EXCEPTION 'Administrator access required.';
@@ -661,7 +769,7 @@ BEGIN
     RAISE EXCEPTION 'Cannot modify your own admin role or status.';
   END IF;
 
-  SELECT email, role INTO v_target_email, v_target_role
+  SELECT email, role, status INTO v_target_email, v_target_role, v_prev_status
   FROM public.profiles
   WHERE id = p_target_id;
 
@@ -683,6 +791,25 @@ BEGIN
   UPDATE public.profiles
   SET role = p_role, status = p_status
   WHERE id = p_target_id;
+
+  IF v_prev_status IS DISTINCT FROM p_status THEN
+    INSERT INTO public.notifications (user_id, title, body, type, link)
+    VALUES (
+      p_target_id,
+      CASE
+        WHEN p_status = 'banned' THEN 'Account Banned'
+        WHEN p_status = 'suspended' THEN 'Account Suspended'
+        ELSE 'Account Reactivated'
+      END,
+      CASE
+        WHEN p_status = 'banned' THEN 'Your account has been banned by an administrator. Contact sesuba21@gmail.com for assistance.'
+        WHEN p_status = 'suspended' THEN 'Your account has been suspended by an administrator. Contact sesuba21@gmail.com for assistance.'
+        ELSE 'Your account status has been restored to active by an administrator.'
+      END,
+      'account_status',
+      '/auth?mode=login'
+    );
+  END IF;
 
   INSERT INTO public.admin_logs (actor_id, action, target_user_id, description)
   VALUES (auth.uid(), 'ADMIN_UPDATE_USER', p_target_id, 'Updated user role to ' || p_role || ' and status to ' || p_status);
@@ -1084,15 +1211,17 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO anon, aut
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
 
 -- 14. Enable Realtime
+ALTER TABLE public.profiles REPLICA IDENTITY FULL;
 ALTER TABLE public.messages REPLICA IDENTITY FULL;
 ALTER TABLE public.notifications REPLICA IDENTITY FULL;
 ALTER TABLE public.purchase_requests REPLICA IDENTITY FULL;
 
+DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.messages; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.purchase_requests; EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
--- 15. Backfill any existing auth.users missing from public.profiles (and ensure admin role for sesuba21@gmail.com)
+-- 15. Backfill any existing verified auth.users missing from public.profiles (and ensure admin role for sesuba21@gmail.com)
 INSERT INTO public.profiles (
   id, full_name, username, department, year_of_study,
   email, phone, role, status, preferred_language, preferred_theme
@@ -1111,13 +1240,14 @@ SELECT
   coalesce(trim(u.raw_user_meta_data ->> 'department'), ''),
   coalesce(nullif(trim(u.raw_user_meta_data ->> 'year_of_study'), ''), '1st Year'),
   coalesce(u.email, ''),
-  coalesce(trim(u.raw_user_meta_data ->> 'phone'), ''),
+  public.normalize_ethiopian_phone(u.raw_user_meta_data ->> 'phone'),
   CASE WHEN lower(coalesce(u.email, '')) = 'sesuba21@gmail.com' THEN 'admin' ELSE 'student' END,
   'active',
   'en',
   'dark'
 FROM auth.users u
-WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id)
+WHERE u.email_confirmed_at IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id)
 ON CONFLICT (id) DO NOTHING;
 
 UPDATE public.profiles SET role = 'admin', status = 'active' WHERE lower(email) = 'sesuba21@gmail.com';
