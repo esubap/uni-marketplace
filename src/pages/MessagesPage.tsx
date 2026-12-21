@@ -54,6 +54,7 @@ import {
   fetchMessages,
   fetchProducts,
   fetchPublicProfilesByIds,
+  getOrCreateConversation,
   markConversationMessagesRead,
   sendMessage,
   submitReport,
@@ -158,13 +159,15 @@ function renderHighlightedText(text: string, query: string) {
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const initialConvId = searchParams.get('conv');
+  const initialUserId = searchParams.get('user');
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeId, setActiveId] = useState<string | null>(initialConvId);
-  // On mobile, show inbox list first unless opened with ?conv=...
-  const [mobileShowChat, setMobileShowChat] = useState(Boolean(initialConvId));
+  // On mobile, show inbox list first unless opened with ?conv=... or ?user=...
+  const [mobileShowChat, setMobileShowChat] = useState(Boolean(initialConvId || initialUserId));
+  const handledUserParamRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
@@ -362,6 +365,44 @@ export function MessagesPage() {
       setMobileShowChat(true);
     }
   }, [initialConvId]);
+
+  useEffect(() => {
+    if (!user?.id || !initialUserId || initialUserId === user.id) return;
+    if (handledUserParamRef.current === initialUserId) return;
+    handledUserParamRef.current = initialUserId;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await fetchConversationsForUser(user.id);
+        if (cancelled) return;
+        const existing =
+          list.find((c) => !c.product_id && c.other_user?.id === initialUserId) ??
+          list.find((c) => c.other_user?.id === initialUserId);
+        let targetConvId = existing?.id;
+        if (!targetConvId) {
+          targetConvId = await getOrCreateConversation(null, initialUserId);
+          if (cancelled) return;
+          const refreshed = await fetchConversationsForUser(user.id);
+          if (!cancelled) setConversations(refreshed);
+        } else {
+          setConversations(list);
+        }
+        if (cancelled || !targetConvId) return;
+        setActiveId(targetConvId);
+        setMobileShowChat(true);
+        setLoading(false);
+        setSearchParams({ conv: targetConvId }, { replace: true });
+      } catch (err) {
+        if (!cancelled) {
+          setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [initialUserId, setSearchParams, t, user?.id]);
 
   const markActiveRead = useCallback(async () => {
     if (!activeId || !user) return;

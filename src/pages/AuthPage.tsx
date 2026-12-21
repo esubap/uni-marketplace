@@ -479,14 +479,14 @@ export function AuthPage() {
 
         <div className="space-y-4 p-6">
           {errorMsg && (
-            <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+            <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold leading-snug text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
               {errorMsg}
             </div>
           )}
 
           {successMsg && !errorMsg && (
-            <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
-              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-[11px] font-semibold leading-snug text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               <span>{successMsg}</span>
             </div>
           )}
@@ -802,12 +802,9 @@ export function AuthPage() {
 
           {/* 3. VERIFY SIGNUP OTP (6-digit Gmail OTP) */}
           {mode === 'verify-otp' && (
-            <form onSubmit={handleVerifySignupOtp} className="space-y-5">
-              <p className="text-center text-xs text-slate-600 dark:text-slate-300">
+            <form onSubmit={handleVerifySignupOtp} className="space-y-3.5">
+              <p className="text-center text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                 {t('auth.verifyOtpSub', { email: pendingEmail })}
-              </p>
-              <p className="rounded-xl border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-center text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                {t('auth.otpSpamHint')}
               </p>
               <OtpInput
                 value={otpCode}
@@ -818,6 +815,9 @@ export function AuthPage() {
                 }}
                 disabled={busy}
               />
+              <p className="rounded-lg border border-amber-300/60 bg-amber-50/70 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200/90">
+                {t('auth.otpSpamHint')}
+              </p>
               <button type="submit" disabled={busy} className="uni-btn-primary w-full py-3">
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{t('auth.verifyOtpBtn')}</span>
@@ -888,12 +888,9 @@ export function AuthPage() {
 
           {/* 5. RESET PASSWORD WITH 6-DIGIT OTP */}
           {mode === 'reset-otp' && (
-            <form onSubmit={handleResetPasswordWithOtp} className="space-y-4">
-              <p className="text-center text-xs text-slate-600 dark:text-slate-300">
+            <form onSubmit={handleResetPasswordWithOtp} className="space-y-3.5">
+              <p className="text-center text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
                 {t('auth.resetOtpSub', { email: pendingEmail || t('auth.emailPlaceholder') })}
-              </p>
-              <p className="rounded-xl border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-center text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-                {t('auth.otpSpamHint')}
               </p>
               {!pendingEmail && (
                 <input
@@ -914,6 +911,9 @@ export function AuthPage() {
                 }}
                 disabled={busy}
               />
+              <p className="rounded-lg border border-amber-300/60 bg-amber-50/70 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200/90">
+                {t('auth.otpSpamHint')}
+              </p>
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                   {t('auth.newPasswordLabel')} *

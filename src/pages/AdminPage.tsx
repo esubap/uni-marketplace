@@ -9,6 +9,7 @@ import {
   FolderTree,
   Loader2,
   Megaphone,
+  MessageSquare,
   Package,
   PlusCircle,
   Power,
@@ -504,7 +505,12 @@ export function AdminPage() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+                      <div
+                        className={cn(
+                          'grid items-center gap-1.5 sm:flex sm:flex-wrap sm:items-center',
+                          isSelf ? 'grid-cols-2' : 'grid-cols-[1fr_auto_1fr]'
+                        )}
+                      >
                         <select
                           disabled={!canManageTarget || busy}
                           value={u.role}
@@ -514,7 +520,7 @@ export function AdminPage() {
                               .then(() => setFeedback(`Updated @${u.username}'s role.`))
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-navy-700 dark:bg-navy-900 dark:text-white sm:w-auto"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-navy-700 dark:bg-navy-900 dark:text-white sm:w-auto"
                         >
                           <option value="student">Student</option>
                           <option value="moderator">Moderator</option>
@@ -522,6 +528,17 @@ export function AdminPage() {
                             <option value="admin">Admin</option>
                           )}
                         </select>
+
+                        {!isSelf && (
+                          <Link
+                            to={`/messages?user=${u.id}`}
+                            aria-label={`Message ${u.full_name}`}
+                            title={`Message ${u.full_name}`}
+                            className="inline-flex h-8 w-9 items-center justify-center rounded-lg border border-teal-500/40 bg-teal-50 text-teal-700 transition-colors hover:bg-teal-100 dark:border-teal-500/35 dark:bg-teal-500/15 dark:text-teal-300 dark:hover:bg-teal-500/25"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
 
                         <select
                           disabled={!canManageTarget || busy}
@@ -533,7 +550,7 @@ export function AdminPage() {
                               .catch((err) => setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric')))
                           }
                           className={cn(
-                            'w-full rounded-xl border px-3 py-2 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto',
+                            'w-full rounded-lg border px-2.5 py-1.5 text-[11px] font-bold disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto',
                             u.status === 'banned'
                               ? 'border-rose-400 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-navy-900 dark:text-rose-300'
                               : u.status === 'suspended'
@@ -551,13 +568,21 @@ export function AdminPage() {
                             type="button"
                             disabled={busy}
                             onClick={() => void handleDeleteUser(u)}
-                            className="col-span-2 inline-flex items-center justify-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 sm:col-span-1"
+                            className={cn(
+                              'inline-flex items-center justify-center gap-1 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300 sm:col-span-1',
+                              isSelf ? 'col-span-2' : 'col-span-3'
+                            )}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             <span>Delete User</span>
                           </button>
                         ) : targetIsSuperAdmin ? (
-                          <span className="col-span-2 inline-flex items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-extrabold text-amber-500 sm:col-span-1">
+                          <span
+                            className={cn(
+                              'inline-flex items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-extrabold text-amber-500 sm:col-span-1',
+                              isSelf ? 'col-span-2' : 'col-span-3'
+                            )}
+                          >
                             Protected
                           </span>
                         ) : null}
