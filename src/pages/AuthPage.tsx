@@ -217,24 +217,42 @@ export function AuthPage() {
     };
   }, [mode, phone, t]);
 
-  // OTP state
+  // OTP state (30-minute expiration countdown)
+  const OTP_EXPIRY_SECONDS = 30 * 60;
   const [pendingEmail, setPendingEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
+  const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
-  const switchMode = (next: AuthMode) => {
+  useEffect(() => {
+    if ((mode !== 'verify-otp' && mode !== 'reset-otp') || otpSecondsLeft <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, otpSecondsLeft]);
+
+  const formatCountdown = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = sec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const switchMode = (next: AuthMode, preserveFields = false) => {
     setErrorMsg(null);
     setSuccessMsg(null);
     clearAccountNotice();
     setPasswordError(false);
     setOtpError(false);
     setOtpResentInline(false);
-    setEmail('');
-    setPassword('');
-    setConfirmPassword('');
-    setNewPassword('');
-    setConfirmNewPassword('');
+    if (!preserveFields) {
+      setEmail('');
+      setPassword('');
+      setConfirmPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+    }
     setMode(next);
   };
 
@@ -361,6 +379,7 @@ export function AuthPage() {
         setOtpCode('');
         setOtpError(false);
         setOtpResentInline(false);
+        setOtpSecondsLeft(OTP_EXPIRY_SECONDS);
         setSuccessMsg(null);
         setMode('verify-otp');
       } else {
@@ -440,6 +459,7 @@ export function AuthPage() {
       setNewPassword('');
       setConfirmNewPassword('');
       setOtpResentInline(false);
+      setOtpSecondsLeft(OTP_EXPIRY_SECONDS);
       setSuccessMsg(null);
       setMode('reset-otp');
     } catch (err) {
@@ -506,6 +526,13 @@ export function AuthPage() {
                 : t('auth.studentLoginTitle')
         }
         subtitle="Uni Marketplace — All Universities Student Exchange"
+        onBack={
+          mode === 'verify-otp'
+            ? () => switchMode('register', true)
+            : mode === 'reset-otp'
+              ? () => switchMode('forgot', true)
+              : undefined
+        }
       />
 
       {/* Mode Switch Tabs (Only Login and Register visible) */}
@@ -517,7 +544,7 @@ export function AuthPage() {
           <button
             key={tab.key}
             type="button"
-            onClick={() => switchMode(tab.key)}
+            onClick={() => switchMode(tab.key, tab.key === 'register' && mode === 'verify-otp')}
             className={cn(
               'flex-1 rounded-xl py-2.5 text-xs font-extrabold transition-all',
               mode === tab.key
@@ -943,6 +970,20 @@ export function AuthPage() {
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{t('auth.verifyOtpBtn')}</span>
               </button>
+              <p
+                className={cn(
+                  'text-center text-[10.5px] font-semibold',
+                  otpSecondsLeft === 0
+                    ? 'text-rose-500 dark:text-rose-400'
+                    : otpSecondsLeft <= 60
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                )}
+              >
+                {otpSecondsLeft > 0
+                  ? `Code expires in ${formatCountdown(otpSecondsLeft)}`
+                  : 'Code expired — tap Resend OTP Code'}
+              </p>
               <div className="flex justify-between text-xs">
                 <button
                   type="button"
@@ -954,7 +995,10 @@ export function AuthPage() {
                     setOtpCode('');
                     setOtpResentInline(false);
                     void resendSignupOtp(pendingEmail)
-                      .then(() => setOtpResentInline(true))
+                      .then(() => {
+                        setOtpResentInline(true);
+                        setOtpSecondsLeft(OTP_EXPIRY_SECONDS);
+                      })
                       .catch((err) => {
                         setOtpResentInline(false);
                         setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
@@ -966,7 +1010,7 @@ export function AuthPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => switchMode('login')}
+                  onClick={() => switchMode('register', true)}
                   className="font-semibold text-slate-500 hover:underline"
                 >
                   {t('nav.back')}
@@ -1072,9 +1116,23 @@ export function AuthPage() {
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
                 <span>{t('auth.resetPasswordBtn')}</span>
               </button>
+              <p
+                className={cn(
+                  'text-center text-[10.5px] font-semibold',
+                  otpSecondsLeft === 0
+                    ? 'text-rose-500 dark:text-rose-400'
+                    : otpSecondsLeft <= 60
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-slate-500 dark:text-slate-400'
+                )}
+              >
+                {otpSecondsLeft > 0
+                  ? `Code expires in ${formatCountdown(otpSecondsLeft)}`
+                  : 'Code expired — go Back to request a new code'}
+              </p>
               <button
                 type="button"
-                onClick={() => switchMode('forgot')}
+                onClick={() => switchMode('forgot', true)}
                 className="uni-btn-secondary w-full justify-center text-xs"
               >
                 {t('nav.back')}

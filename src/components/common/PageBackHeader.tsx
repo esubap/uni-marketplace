@@ -6,13 +6,18 @@ interface PageBackHeaderProps {
   title: string;
   subtitle?: string;
   backTo?: string;
+  onBack?: () => void;
 }
 
-export function PageBackHeader({ title, subtitle, backTo }: PageBackHeaderProps) {
+export function PageBackHeader({ title, subtitle, backTo, onBack }: PageBackHeaderProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
   const handleBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
     if (backTo) {
       navigate(backTo);
       return;

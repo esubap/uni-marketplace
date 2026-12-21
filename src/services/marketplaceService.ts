@@ -496,11 +496,36 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
         unread_count: unread,
       };
     })
+    .filter((c) => c.last_message !== null)
     .sort((a, b) => {
       const aTime = a.last_message?.created_at ?? a.updated_at;
       const bTime = b.last_message?.created_at ?? b.updated_at;
       return bTime.localeCompare(aTime);
     });
+}
+
+export async function fetchConversationById(
+  conversationId: string,
+  userId: string
+): Promise<ConversationItem | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from('conversations')
+    .select(
+      '*, product:products(*), buyer:profiles!conversations_buyer_id_fkey(*), seller:profiles!conversations_seller_id_fkey(*)'
+    )
+    .eq('id', conversationId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  const row = data as ConversationItem & { buyer?: UserProfile | null; seller?: UserProfile | null };
+  const otherUser = row.buyer_id === userId ? row.seller ?? null : row.buyer ?? null;
+  return {
+    ...row,
+    other_user: otherUser,
+    last_message: null,
+    unread_count: 0,
+  };
 }
 
 export async function fetchMessages(

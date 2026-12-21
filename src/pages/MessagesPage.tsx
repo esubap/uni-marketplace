@@ -50,6 +50,7 @@ import {
   deleteMessagesBatch,
   editMessage,
   fetchBlockStatus,
+  fetchConversationById,
   fetchConversationsForUser,
   fetchMessages,
   fetchProducts,
@@ -164,6 +165,7 @@ export function MessagesPage() {
   const initialUserId = searchParams.get('user');
 
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [draftConv, setDraftConv] = useState<ConversationItem | null>(null);
   const [activeId, setActiveId] = useState<string | null>(initialConvId);
   // On mobile, show inbox list first unless opened with ?conv=... or ?user=...
   const [mobileShowChat, setMobileShowChat] = useState(Boolean(initialConvId || initialUserId));
@@ -349,22 +351,30 @@ export function MessagesPage() {
     if (!user) return;
     const list = await fetchConversationsForUser(user.id);
     setConversations(list);
-    if (!activeId && list[0]) {
+    if (activeId && list.some((c) => c.id === activeId)) {
+      setDraftConv(null);
+    } else if (!activeId && !initialConvId && !initialUserId && list[0]) {
       setActiveId(list[0].id);
     }
     setLoading(false);
-  }, [activeId, user]);
+  }, [activeId, initialConvId, initialUserId, user]);
 
   useEffect(() => {
     void loadConversations();
   }, [loadConversations]);
 
   useEffect(() => {
-    if (initialConvId) {
-      setActiveId(initialConvId);
-      setMobileShowChat(true);
-    }
-  }, [initialConvId]);
+    if (!initialConvId || !user?.id) return;
+    setActiveId(initialConvId);
+    setMobileShowChat(true);
+    let cancelled = false;
+    void fetchConversationById(initialConvId, user.id).then((conv) => {
+      if (!cancelled && conv) setDraftConv(conv);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialConvId, user?.id]);
 
   useEffect(() => {
     if (!user?.id || !initialUserId || initialUserId === user.id) return;
@@ -383,9 +393,11 @@ export function MessagesPage() {
         if (!targetConvId) {
           targetConvId = await getOrCreateConversation(null, initialUserId);
           if (cancelled) return;
-          const refreshed = await fetchConversationsForUser(user.id);
-          if (!cancelled) setConversations(refreshed);
+          const conv = await fetchConversationById(targetConvId, user.id);
+          if (!cancelled && conv) setDraftConv(conv);
+          setConversations(list);
         } else {
+          setDraftConv(null);
           setConversations(list);
         }
         if (cancelled || !targetConvId) return;
@@ -933,7 +945,9 @@ export function MessagesPage() {
     window.setTimeout(() => draftInputRef.current?.focus(), 60);
   };
 
-  const activeConv = conversations.find((c) => c.id === activeId);
+  const activeConv =
+    conversations.find((c) => c.id === activeId) ??
+    (draftConv?.id === activeId ? draftConv : undefined);
   const isSuperAdminAccount = isSuperAdminEmail(profile?.email ?? user?.email);
   const isOtherSuperAdmin = Boolean(
     activeConv?.other_user && isSuperAdminEmail(activeConv.other_user.email)
@@ -1267,7 +1281,7 @@ export function MessagesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
-      <div className={cn(mobileShowChat && conversations.length > 0 && 'hidden lg:block')}>
+      <div className={cn(mobileShowChat && (conversations.length > 0 || Boolean(draftConv)) && 'hidden lg:block')}>
         <PageBackHeader title={t('nav.messages')} backTo="/" />
       </div>
 
@@ -1287,7 +1301,7 @@ export function MessagesPage() {
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
         </div>
-      ) : conversations.length === 0 ? (
+      ) : conversations.length === 0 && !draftConv ? (
         <div className="uni-card p-10 text-center text-sm text-slate-500">
           No conversations yet. Open any product and tap Chat with Seller!
         </div>
@@ -1300,7 +1314,12 @@ export function MessagesPage() {
               mobileShowChat ? 'hidden lg:block' : 'block'
             )}
           >
-            {conversations.map((conv) => (
+            {conversations.length === 0 ? (
+              <p className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                Send a message to add this chat to your history.
+              </p>
+            ) : (
+            conversations.map((conv) => (
               <button
                 key={conv.id}
                 type="button"
@@ -1356,7 +1375,8 @@ export function MessagesPage() {
                   )}
                 </div>
               </button>
-            ))}
+            ))
+            )}
           </div>
 
           {/* Active Chat Panel: full-width mobile view with Back arrow */}
@@ -1459,6 +1479,11 @@ export function MessagesPage() {
                       recorderRef.current?.stop();
                     }
                     setMobileShowChat(false);
+                    if (draftConv && !conversations.some((c) => c.id === draftConv.id)) {
+                      setDraftConv(null);
+                      setActiveId(conversations[0]?.id ?? null);
+                      setSearchParams({}, { replace: true });
+                    }
                   }}
                   aria-label="Back to conversations"
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-100 text-slate-700 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200 lg:hidden"
