@@ -23,6 +23,21 @@ export function normalizeEthiopianPhone(raw: string): string {
   return cleaned;
 }
 
+/**
+ * Extracts the 9 subscriber digits (starting with 9 or 7) for UI inputs with a fixed +251 prefix.
+ * Handles pasted formats like "+251912345678", "251912345678", or "0912345678".
+ */
+export function extractEthiopianSubscriberDigits(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if (digits.startsWith('251')) {
+    digits = digits.slice(3);
+  }
+  if (digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+  return digits.slice(0, 9);
+}
+
 export interface PhoneValidationResult {
   valid: boolean;
   normalized: string;

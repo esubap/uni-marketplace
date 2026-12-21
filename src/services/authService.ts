@@ -61,9 +61,7 @@ export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOt
 
   const phoneCheck = validateEthiopianPhone(payload.phone);
   if (!phoneCheck.valid) {
-    throw new Error(
-      'Invalid phone number. Please enter a valid 10-digit Ethiopian number (09..., 07..., +2519..., or +2517...) and try another one.'
-    );
+    throw new Error('Invalid phone number. Please enter a valid phone number.');
   }
 
   const [available, phoneAvailable] = await Promise.all([
@@ -74,7 +72,7 @@ export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOt
     throw new Error('This username is already taken. Please choose a different username.');
   }
   if (!phoneAvailable) {
-    throw new Error('This phone number is already registered. Please try another one.');
+    throw new Error('This phone number is already registered.');
   }
 
   const { data, error } = await client.auth.signUp({
@@ -305,13 +303,11 @@ export async function updateOwnProfile(
   if (nextUpdates.phone !== undefined) {
     const phoneCheck = validateEthiopianPhone(nextUpdates.phone);
     if (!phoneCheck.valid) {
-      throw new Error(
-        'Invalid phone number. Please enter a valid 10-digit Ethiopian number (09..., 07..., +2519..., or +2517...) and try another one.'
-      );
+      throw new Error('Invalid phone number. Please enter a valid phone number.');
     }
     const phoneAvailable = await checkPhoneAvailable(phoneCheck.normalized, userId);
     if (!phoneAvailable) {
-      throw new Error('This phone number is already registered. Please try another one.');
+      throw new Error('This phone number is already registered.');
     }
     nextUpdates.phone = phoneCheck.normalized;
   }

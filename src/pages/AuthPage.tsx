@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
   AtSign,
@@ -9,7 +9,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  Phone,
   User,
   UserPlus,
 } from 'lucide-react';
@@ -35,7 +34,7 @@ import {
 import { supabase } from '@/services/supabase';
 import type { LanguageCode } from '@/types';
 import { cn } from '@/utils/cn';
-import { validateEthiopianPhone } from '@/utils/phone';
+import { extractEthiopianSubscriberDigits, validateEthiopianPhone } from '@/utils/phone';
 import { validateUsername } from '@/utils/username';
 
 type AuthMode = 'login' | 'register' | 'verify-otp' | 'forgot' | 'reset-otp';
@@ -107,6 +106,7 @@ export function AuthPage() {
     'idle' | 'invalid' | 'checking' | 'available' | 'taken'
   >('idle');
   const [phoneHintError, setPhoneHintError] = useState<string | null>(null);
+  const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -176,13 +176,14 @@ export function AuthPage() {
 
   useEffect(() => {
     if (mode !== 'register') return;
-    if (!phone.trim()) {
+    // Stay silent while the user is still typing their 9 digits after +251
+    if (phone.length < 9) {
       setPhoneStatus('idle');
       setPhoneHintError(null);
       return;
     }
 
-    const phoneCheck = validateEthiopianPhone(phone);
+    const phoneCheck = validateEthiopianPhone(`+251${phone}`);
     if (!phoneCheck.valid) {
       setPhoneStatus('invalid');
       setPhoneHintError(t('auth.phoneInvalid'));
@@ -208,7 +209,7 @@ export function AuthPage() {
         .catch(() => {
           if (active) setPhoneStatus('idle');
         });
-    }, 350);
+    }, 250);
 
     return () => {
       active = false;
@@ -291,12 +292,13 @@ export function AuthPage() {
       return;
     }
 
-    const phoneCheck = validateEthiopianPhone(phone);
+    const phoneCheck = validateEthiopianPhone(`+251${phone}`);
     if (!phoneCheck.valid) {
       setPhoneStatus('invalid');
       const phoneErr = t('auth.phoneInvalid');
       setPhoneHintError(phoneErr);
       setErrorMsg(phoneErr);
+      phoneInputRef.current?.focus();
       return;
     }
 
@@ -336,6 +338,7 @@ export function AuthPage() {
         setPhoneStatus('taken');
         setPhoneHintError(t('auth.phoneTaken'));
         setErrorMsg(t('auth.phoneTaken'));
+        phoneInputRef.current?.focus();
         setBusy(false);
         return;
       }
@@ -396,7 +399,7 @@ export function AuthPage() {
         const { data: sess } = await supabase.auth.getUser();
         if (sess.user) {
           if (fullName.trim() && username.trim()) {
-            const normalizedPhone = validateEthiopianPhone(phone).normalized;
+            const normalizedPhone = validateEthiopianPhone(`+251${phone}`).normalized;
             await updateOwnProfile(sess.user.id, {
               full_name: fullName.trim(),
               username: username.trim(),
@@ -781,26 +784,39 @@ export function AuthPage() {
                   <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
                     {t('auth.phoneLabel')} *
                   </label>
-                  <div className="relative">
-                    <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <div
+                    className={cn(
+                      'uni-input flex items-center gap-2 px-3 py-0',
+                      (phoneStatus === 'invalid' || phoneStatus === 'taken') &&
+                        'border-rose-500 ring-2 ring-rose-500/20 focus-within:border-rose-500',
+                      phoneStatus === 'available' &&
+                        'border-emerald-500 ring-2 ring-emerald-500/20 focus-within:border-emerald-500'
+                    )}
+                  >
+                    <span className="shrink-0 select-none text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+                      +251
+                    </span>
+                    <span className="h-4 w-px shrink-0 bg-slate-300 dark:bg-navy-600" aria-hidden="true" />
                     <input
+                      ref={phoneInputRef}
                       type="tel"
+                      inputMode="numeric"
                       required
+                      maxLength={14}
                       value={phone}
                       onChange={(e) => {
-                        setPhone(e.target.value);
+                        const next = extractEthiopianSubscriberDigits(e.target.value);
+                        setPhone(next);
                         setErrorMsg(null);
+                        if (next.length < 9) {
+                          setPhoneStatus('idle');
+                          setPhoneHintError(null);
+                        }
                       }}
                       placeholder={t('auth.phonePlaceholder')}
-                      className={cn(
-                        'uni-input pl-10 pr-9',
-                        (phoneStatus === 'invalid' || phoneStatus === 'taken') &&
-                          'border-rose-500 ring-2 ring-rose-500/20 focus:border-rose-500',
-                        phoneStatus === 'available' &&
-                          'border-emerald-500 ring-2 ring-emerald-500/20 focus:border-emerald-500'
-                      )}
+                      className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
                     />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
+                    <span className="shrink-0">
                       {phoneStatus === 'checking' && (
                         <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
                       )}
@@ -812,13 +828,9 @@ export function AuthPage() {
                       )}
                     </span>
                   </div>
-                  {(phoneStatus === 'invalid' || phoneStatus === 'taken') && phoneHintError ? (
-                    <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                  {(phoneStatus === 'invalid' || phoneStatus === 'taken') && phoneHintError && (
+                    <p className="mt-1 text-[10.5px] font-semibold leading-tight text-rose-600 dark:text-rose-400">
                       {phoneHintError}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                      {t('auth.phoneHint')}
                     </p>
                   )}
                 </div>

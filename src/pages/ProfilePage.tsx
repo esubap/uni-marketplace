@@ -19,7 +19,7 @@ import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkPhoneAvailable, checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
 import { cn } from '@/utils/cn';
-import { validateEthiopianPhone } from '@/utils/phone';
+import { extractEthiopianSubscriberDigits, validateEthiopianPhone } from '@/utils/phone';
 import { hasMeaningfulBio, isSuperAdminEmail } from '@/utils/profile';
 import { validateUsername } from '@/utils/username';
 
@@ -50,7 +50,7 @@ export function ProfilePage() {
     setUsername(profile.username ?? '');
     setDepartment(profile.department ?? '');
     setYearOfStudy(profile.year_of_study ?? '1st Year');
-    setPhone(profile.phone ?? '');
+    setPhone(extractEthiopianSubscriberDigits(profile.phone ?? ''));
     setBio(hasMeaningfulBio(profile.bio) ? (profile.bio ?? '') : '');
     setUsernameStatus('idle');
   };
@@ -62,7 +62,7 @@ export function ProfilePage() {
     setUsername(profile.username ?? '');
     setDepartment(profile.department ?? '');
     setYearOfStudy(profile.year_of_study ?? '1st Year');
-    setPhone(profile.phone ?? '');
+    setPhone(extractEthiopianSubscriberDigits(profile.phone ?? ''));
     setBio(hasMeaningfulBio(profile.bio) ? (profile.bio ?? '') : '');
   }, [profile]);
 
@@ -107,7 +107,7 @@ export function ProfilePage() {
       return;
     }
 
-    const phoneCheck = validateEthiopianPhone(phone);
+    const phoneCheck = validateEthiopianPhone(`+251${phone}`);
     if (!phoneCheck.valid) {
       setErrMsg(t('auth.phoneInvalid'));
       return;
@@ -431,17 +431,22 @@ export function ProfilePage() {
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-bold">{t('auth.phoneLabel')} *</label>
-                <input
-                  type="tel"
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder={t('auth.phonePlaceholder')}
-                  className="uni-input"
-                />
-                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                  {t('auth.phoneHint')}
-                </p>
+                <div className="uni-input flex items-center gap-2 px-3 py-0">
+                  <span className="shrink-0 select-none text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    +251
+                  </span>
+                  <span className="h-4 w-px shrink-0 bg-slate-300 dark:bg-navy-600" aria-hidden="true" />
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    maxLength={14}
+                    value={phone}
+                    onChange={(e) => setPhone(extractEthiopianSubscriberDigits(e.target.value))}
+                    placeholder={t('auth.phonePlaceholder')}
+                    className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-500"
+                  />
+                </div>
               </div>
               <div className="sm:col-span-2">
                 <label className="mb-1 block text-xs font-bold">{t('profile.bioLabel')}</label>
