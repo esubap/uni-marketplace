@@ -79,6 +79,7 @@ export function AuthPage() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState(false);
   const [otpError, setOtpError] = useState(false);
+  const [otpResentInline, setOtpResentInline] = useState(false);
 
   // Login / Forgot state
   const [email, setEmail] = useState('');
@@ -172,6 +173,7 @@ export function AuthPage() {
     setSuccessMsg(null);
     setPasswordError(false);
     setOtpError(false);
+    setOtpResentInline(false);
     setEmail('');
     setPassword('');
     setConfirmPassword('');
@@ -280,7 +282,8 @@ export function AuthPage() {
         setPendingEmail(email.trim());
         setOtpCode('');
         setOtpError(false);
-        setSuccessMsg(t('auth.otpSent'));
+        setOtpResentInline(false);
+        setSuccessMsg(null);
         setMode('verify-otp');
       } else {
         if (avatarFile && supabase) {
@@ -357,7 +360,8 @@ export function AuthPage() {
       setPasswordError(false);
       setNewPassword('');
       setConfirmNewPassword('');
-      setSuccessMsg(t('auth.resetSent'));
+      setOtpResentInline(false);
+      setSuccessMsg(null);
       setMode('reset-otp');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
@@ -815,7 +819,7 @@ export function AuthPage() {
                 }}
                 disabled={busy}
               />
-              <p className="rounded-lg border border-amber-300/60 bg-amber-50/70 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200/90">
+              <p className="px-1 text-center text-[9.5px] font-medium leading-tight text-amber-700/90 dark:text-amber-300/80">
                 {t('auth.otpSpamHint')}
               </p>
               <button type="submit" disabled={busy} className="uni-btn-primary w-full py-3">
@@ -831,16 +835,17 @@ export function AuthPage() {
                     setSuccessMsg(null);
                     setOtpError(false);
                     setOtpCode('');
+                    setOtpResentInline(false);
                     void resendSignupOtp(pendingEmail)
-                      .then(() => setSuccessMsg(t('auth.otpSent')))
+                      .then(() => setOtpResentInline(true))
                       .catch((err) => {
-                        setSuccessMsg(null);
+                        setOtpResentInline(false);
                         setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
                       });
                   }}
                   className="font-bold text-teal-600 hover:underline dark:text-teal-400"
                 >
-                  {t('auth.resendOtp')}
+                  {otpResentInline ? `${t('auth.resendOtp')} ✓` : t('auth.resendOtp')}
                 </button>
                 <button
                   type="button"
@@ -911,7 +916,7 @@ export function AuthPage() {
                 }}
                 disabled={busy}
               />
-              <p className="rounded-lg border border-amber-300/60 bg-amber-50/70 px-2.5 py-1.5 text-center text-[10px] font-medium leading-tight text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-200/90">
+              <p className="px-1 text-center text-[9.5px] font-medium leading-tight text-amber-700/90 dark:text-amber-300/80">
                 {t('auth.otpSpamHint')}
               </p>
               <div>
