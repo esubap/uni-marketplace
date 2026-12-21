@@ -217,11 +217,13 @@ export function AuthPage() {
     };
   }, [mode, phone, t]);
 
-  // OTP state (30-minute expiration countdown)
+  // OTP state (30-minute expiration countdown + 60-second resend cooldown)
   const OTP_EXPIRY_SECONDS = 30 * 60;
+  const RESEND_COOLDOWN_SECONDS = 60;
   const [pendingEmail, setPendingEmail] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSecondsLeft, setOtpSecondsLeft] = useState(0);
+  const [resendCooldownSec, setResendCooldownSec] = useState(0);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
@@ -232,6 +234,14 @@ export function AuthPage() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [mode, otpSecondsLeft]);
+
+  useEffect(() => {
+    if (mode !== 'verify-otp' || resendCooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setResendCooldownSec((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [mode, resendCooldownSec]);
 
   const formatCountdown = (sec: number) => {
     const mins = Math.floor(sec / 60);
@@ -258,6 +268,25 @@ export function AuthPage() {
 
   const formatAuthError = (rawMessage: string, context: 'login' | 'otp' | 'other') => {
     const lower = rawMessage.toLowerCase();
+    if (
+      lower.includes('rate limit') ||
+      lower.includes('too many') ||
+      lower.includes('only request this after') ||
+      lower.includes('over_email_send_rate_limit') ||
+      lower.includes('over_request_rate_limit') ||
+      lower.includes('exceeded') ||
+      lower.includes('429')
+    ) {
+      const match = lower.match(/after\s+(\d+)\s+second/);
+      if (match) {
+        const waitSec = Number(match[1]);
+        if (Number.isFinite(waitSec) && waitSec > 0) {
+          setResendCooldownSec((prev) => Math.max(prev, waitSec));
+          return `Too many OTP attempts. Please wait ${waitSec} seconds and try again later.`;
+        }
+      }
+      return 'Too many OTP attempts for this email. Please wait a few minutes and try again later.';
+    }
     if (context === 'login' && (lower.includes('invalid login') || lower.includes('invalid credentials'))) {
       return t('auth.invalidCredentials');
     }
@@ -380,6 +409,7 @@ export function AuthPage() {
         setOtpError(false);
         setOtpResentInline(false);
         setOtpSecondsLeft(OTP_EXPIRY_SECONDS);
+        setResendCooldownSec(RESEND_COOLDOWN_SECONDS);
         setSuccessMsg(null);
         setMode('verify-otp');
       } else {
@@ -392,7 +422,8 @@ export function AuthPage() {
         await refreshProfile(true);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(formatAuthError(msg, 'other'));
     } finally {
       setBusy(false);
     }
@@ -463,7 +494,8 @@ export function AuthPage() {
       setSuccessMsg(null);
       setMode('reset-otp');
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      const msg = err instanceof Error ? err.message : '';
+      setErrorMsg(formatAuthError(msg, 'other'));
     } finally {
       setBusy(false);
     }
@@ -987,7 +1019,7 @@ export function AuthPage() {
               <div className="flex justify-between text-xs">
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || resendCooldownSec > 0}
                   onClick={() => {
                     setErrorMsg(null);
                     setSuccessMsg(null);
@@ -998,15 +1030,21 @@ export function AuthPage() {
                       .then(() => {
                         setOtpResentInline(true);
                         setOtpSecondsLeft(OTP_EXPIRY_SECONDS);
+                        setResendCooldownSec(RESEND_COOLDOWN_SECONDS);
                       })
                       .catch((err) => {
                         setOtpResentInline(false);
-                        setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+                        const msg = err instanceof Error ? err.message : '';
+                        setErrorMsg(formatAuthError(msg, 'other'));
                       });
                   }}
-                  className="font-bold text-teal-600 hover:underline dark:text-teal-400"
+                  className="font-bold text-teal-600 hover:underline disabled:cursor-not-allowed disabled:opacity-55 dark:text-teal-400"
                 >
-                  {otpResentInline ? `${t('auth.resendOtp')} ✓` : t('auth.resendOtp')}
+                  {resendCooldownSec > 0
+                    ? `${t('auth.resendOtp')} (${resendCooldownSec}s)`
+                    : otpResentInline
+                      ? `${t('auth.resendOtp')} ✓`
+                      : t('auth.resendOtp')}
                 </button>
                 <button
                   type="button"
