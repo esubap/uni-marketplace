@@ -327,17 +327,6 @@ export function Navbar() {
         {/* Mobile Drawer (only items not already duplicated on Home / Top / Bottom bars) */}
         {mobileOpen && (
           <div className="max-h-[78vh] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 animate-fade-up dark:border-navy-700 dark:bg-navy-900 md:hidden">
-            {user && (
-              <div className="mb-3 flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-navy-850">
-                <span className="truncate font-extrabold text-slate-900 dark:text-white">
-                  {profile?.full_name || user.email}
-                </span>
-                <span className="shrink-0 font-bold text-teal-600 dark:text-teal-400">
-                  @{profile?.username || user.email?.split('@')[0] || 'member'}
-                </span>
-              </div>
-            )}
-
             <div className="grid grid-cols-1 gap-2">
               {[
                 { to: '/settings', label: t('nav.settings'), icon: Settings },
