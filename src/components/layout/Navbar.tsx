@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { NotificationsBell } from '@/components/common/NotificationsBell';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -38,6 +39,8 @@ export function Navbar() {
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   const [mobileLangOpen, setMobileLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement | null>(null);
@@ -60,9 +63,15 @@ export function Navbar() {
   const activeLang = LANGUAGES.find((l) => l.code === i18n.language) ?? LANGUAGES[0];
 
   const handleSignOut = async () => {
-    setMobileOpen(false);
-    await signOut();
-    navigate('/auth?mode=login', { replace: true });
+    setSigningOut(true);
+    try {
+      setMobileOpen(false);
+      await signOut();
+      setSignOutConfirmOpen(false);
+      navigate('/auth?mode=login', { replace: true });
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const isStaff = Boolean(
@@ -226,7 +235,7 @@ export function Navbar() {
                 )}
                 <button
                   type="button"
-                  onClick={() => void handleSignOut()}
+                  onClick={() => setSignOutConfirmOpen(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-rose-50 hover:text-rose-700 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-rose-500/10 dark:hover:text-rose-300"
                 >
                   <LogOut className="h-3.5 w-3.5" />
@@ -354,7 +363,10 @@ export function Navbar() {
               {user ? (
                 <button
                   type="button"
-                  onClick={() => void handleSignOut()}
+                  onClick={() => {
+                    setMobileOpen(false);
+                    setSignOutConfirmOpen(true);
+                  }}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
                 >
                   <LogOut className="h-4 w-4" />
@@ -411,6 +423,18 @@ export function Navbar() {
           );
         })}
       </nav>
+
+      <ConfirmModal
+        open={signOutConfirmOpen}
+        title="Are you sure you want to sign out?"
+        message="You will need to sign in again to access your account and messages."
+        confirmLabel="Yes"
+        cancelLabel="No"
+        variant="danger"
+        busy={signingOut}
+        onConfirm={() => void handleSignOut()}
+        onCancel={() => setSignOutConfirmOpen(false)}
+      />
     </>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
@@ -42,6 +43,8 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const isStaff = Boolean(
     (profile && ['admin', 'moderator'].includes(profile.role)) ||
@@ -339,7 +342,7 @@ export function SettingsPage() {
           </div>
           <button
             type="button"
-            onClick={() => void handleSignOut()}
+            onClick={() => setSignOutConfirmOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
           >
             <LogOut className="h-4 w-4" />
@@ -347,6 +350,24 @@ export function SettingsPage() {
           </button>
         </div>
       )}
+
+      <ConfirmModal
+        open={signOutConfirmOpen}
+        title="Are you sure you want to sign out?"
+        message="You will need to sign in again to access your account and messages."
+        confirmLabel="Yes"
+        cancelLabel="No"
+        variant="danger"
+        busy={signingOut}
+        onConfirm={() => {
+          setSigningOut(true);
+          void handleSignOut().finally(() => {
+            setSigningOut(false);
+            setSignOutConfirmOpen(false);
+          });
+        }}
+        onCancel={() => setSignOutConfirmOpen(false)}
+      />
     </div>
   );
 }
