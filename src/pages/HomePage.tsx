@@ -3,14 +3,11 @@ import {
   ArrowRight,
   ClipboardList,
   Heart,
-  HelpCircle,
   LayoutDashboard,
   Megaphone,
   MessageSquare,
   Package,
   PlusCircle,
-  Settings,
-  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
@@ -45,9 +42,6 @@ export function HomePage() {
     { to: '/requests', label: t('nav.requests'), icon: ClipboardList, color: 'from-amber-500 to-orange-600' },
     { to: '/favorites', label: t('nav.favorites'), icon: Heart, color: 'from-rose-500 to-pink-600' },
     { to: '/profile', label: t('nav.profile'), icon: User, color: 'from-cyan-600 to-blue-600' },
-    { to: '/settings', label: t('nav.settings'), icon: Settings, color: 'from-slate-600 to-slate-800' },
-    { to: '/how-it-works', label: t('nav.howItWorks'), icon: HelpCircle, color: 'from-indigo-500 to-blue-600' },
-    { to: '/safety-tips', label: t('nav.safetyTips'), icon: ShieldAlert, color: 'from-emerald-500 to-green-600' },
   ];
 
   return (

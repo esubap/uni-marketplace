@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ChevronDown,
   Globe,
-  Heart,
   Home,
   LayoutDashboard,
   LogOut,
@@ -202,6 +201,14 @@ export function Navbar() {
                 </Link>
                 <NotificationsBell />
                 <Link
+                  to="/settings"
+                  title={t('nav.settings')}
+                  aria-label={t('nav.settings')}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200"
+                >
+                  <Settings className="h-4 w-4" />
+                </Link>
+                <Link
                   to="/dashboard"
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-navy-700 dark:text-slate-200 dark:hover:bg-navy-800"
                 >
@@ -308,18 +315,22 @@ export function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile Drawer (only items not already duplicated on Home / Top / Bottom bars) */}
         {mobileOpen && (
           <div className="max-h-[78vh] overflow-y-auto border-t border-slate-200 bg-white px-4 py-4 animate-fade-up dark:border-navy-700 dark:bg-navy-900 md:hidden">
-            <div className="grid grid-cols-2 gap-2">
+            {user && (
+              <div className="mb-3 flex items-center justify-between rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-navy-850">
+                <span className="truncate font-extrabold text-slate-900 dark:text-white">
+                  {profile?.full_name || user.email}
+                </span>
+                <span className="shrink-0 font-bold text-teal-600 dark:text-teal-400">
+                  @{profile?.username || user.email?.split('@')[0] || 'member'}
+                </span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-2">
               {[
-                { to: '/', label: t('nav.home'), icon: Home },
-                { to: '/products', label: t('nav.browse'), icon: ShoppingBag },
-                { to: '/sell', label: t('nav.sell'), icon: PlusCircle },
-                { to: '/dashboard', label: t('nav.dashboard'), icon: LayoutDashboard },
-                { to: '/messages', label: t('nav.messages'), icon: MessageSquare },
-                { to: '/favorites', label: t('nav.favorites'), icon: Heart },
-                { to: '/profile', label: t('nav.profile'), icon: User },
                 { to: '/settings', label: t('nav.settings'), icon: Settings },
                 { to: '/how-it-works', label: t('nav.howItWorks'), icon: Globe },
                 { to: '/safety-tips', label: t('nav.safetyTips'), icon: ShieldCheck },
@@ -330,51 +341,42 @@ export function Navbar() {
                     key={item.to}
                     to={item.to}
                     onClick={() => setMobileOpen(false)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-800 dark:bg-navy-850 dark:text-slate-200"
+                    className="inline-flex items-center gap-2.5 rounded-xl bg-slate-50 px-3.5 py-3 text-xs font-bold text-slate-800 dark:bg-navy-850 dark:text-slate-200"
                   >
                     <Icon className="h-4 w-4 shrink-0 text-teal-600 dark:text-teal-400" />
                     <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
-              {isStaff && (
-                <Link
-                  to="/admin"
-                  onClick={() => setMobileOpen(false)}
-                  className="uni-btn-admin col-span-2 w-full py-3 text-sm"
-                >
-                  <ShieldCheck className="h-5 w-5" />
-                  <span>{profile?.role === 'moderator' ? t('nav.moderator') : t('nav.admin')}</span>
-                </Link>
-              )}
             </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-navy-700">
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="uni-btn-secondary flex-1 justify-center px-3 py-2 text-xs"
-              >
-                {theme === 'dark' ? <Sun className="h-4 w-4 text-amber-400" /> : <Moon className="h-4 w-4" />}
-                <span>{theme === 'dark' ? t('theme.light') : t('theme.dark')}</span>
-              </button>
+            <div className="mt-3 flex items-center gap-2 border-t border-slate-200 pt-3 dark:border-navy-700">
               {user ? (
                 <button
                   type="button"
                   onClick={() => void handleSignOut()}
-                  className="uni-btn-secondary flex-1 justify-center px-3 py-2 text-xs"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2.5 text-xs font-extrabold text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{t('nav.logout')}</span>
                 </button>
               ) : (
-                <Link
-                  to="/auth?mode=register"
-                  onClick={() => setMobileOpen(false)}
-                  className="uni-btn-primary flex-1 justify-center px-3 py-2 text-xs"
-                >
-                  {t('nav.register')}
-                </Link>
+                <>
+                  <Link
+                    to="/auth?mode=login"
+                    onClick={() => setMobileOpen(false)}
+                    className="uni-btn-secondary flex-1 justify-center px-3 py-2.5 text-xs"
+                  >
+                    {t('nav.login')}
+                  </Link>
+                  <Link
+                    to="/auth?mode=register"
+                    onClick={() => setMobileOpen(false)}
+                    className="uni-btn-primary flex-1 justify-center px-3 py-2.5 text-xs"
+                  >
+                    {t('nav.register')}
+                  </Link>
+                </>
               )}
             </div>
           </div>
