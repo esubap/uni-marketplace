@@ -100,7 +100,7 @@ export function AuthPage() {
   >('idle');
   const [usernameHintError, setUsernameHintError] = useState<string | null>(null);
   const [department, setDepartment] = useState('');
-  const [yearOfStudy, setYearOfStudy] = useState('1st Year');
+  const [yearOfStudy, setYearOfStudy] = useState('');
   const [phone, setPhone] = useState('');
   const [phoneStatus, setPhoneStatus] = useState<
     'idle' | 'invalid' | 'checking' | 'available' | 'taken'
@@ -138,8 +138,8 @@ export function AuthPage() {
       setUsernameHintError(
         validation.reason === 'spaces'
           ? t('auth.usernameInvalidSpaces')
-          : validation.reason === 'hyphen'
-            ? t('auth.usernameInvalidHyphen')
+          : validation.reason === 'startLetter'
+            ? t('auth.usernameInvalidStart')
             : validation.reason === 'length'
               ? t('auth.usernameInvalidLength')
               : t('auth.usernameInvalidChars')
@@ -329,8 +329,8 @@ export function AuthPage() {
       const msg =
         validation.reason === 'spaces'
           ? t('auth.usernameInvalidSpaces')
-          : validation.reason === 'hyphen'
-            ? t('auth.usernameInvalidHyphen')
+          : validation.reason === 'startLetter'
+            ? t('auth.usernameInvalidStart')
             : validation.reason === 'length'
               ? t('auth.usernameInvalidLength')
               : t('auth.usernameInvalidChars');
@@ -825,10 +825,14 @@ export function AuthPage() {
                     {t('auth.yearLabel')} *
                   </label>
                   <select
+                    required
                     value={yearOfStudy}
                     onChange={(e) => setYearOfStudy(e.target.value)}
-                    className="uni-input"
+                    className={cn('uni-input', !yearOfStudy && 'text-slate-400 dark:text-slate-500')}
                   >
+                    <option value="" disabled>
+                      {t('auth.yearPlaceholder')}
+                    </option>
                     <option value="1st Year">1st Year</option>
                     <option value="2nd Year">2nd Year</option>
                     <option value="3rd Year">3rd Year</option>
@@ -928,7 +932,7 @@ export function AuthPage() {
                       setPassword(e.target.value);
                       setPasswordError(false);
                     }}
-                    placeholder={t('auth.passwordLabel')}
+                    placeholder={t('auth.createPasswordPlaceholder')}
                   />
                 </div>
 

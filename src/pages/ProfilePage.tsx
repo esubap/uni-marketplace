@@ -101,9 +101,18 @@ export function ProfilePage() {
     setMsg(null);
     setErrMsg(null);
 
-    if (!validateUsername(username).valid) {
+    const usernameCheck = validateUsername(username);
+    if (!usernameCheck.valid) {
       setUsernameStatus('invalid');
-      setErrMsg(t('auth.usernameInvalidChars'));
+      setErrMsg(
+        usernameCheck.reason === 'spaces'
+          ? t('auth.usernameInvalidSpaces')
+          : usernameCheck.reason === 'startLetter'
+            ? t('auth.usernameInvalidStart')
+            : usernameCheck.reason === 'length'
+              ? t('auth.usernameInvalidLength')
+              : t('auth.usernameInvalidChars')
+      );
       return;
     }
 

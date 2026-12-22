@@ -56,7 +56,9 @@ export async function signUpStudent(payload: RegisterPayload): Promise<{ needsOt
   const cleanUsername = payload.username.trim();
   const check = validateUsername(cleanUsername);
   if (!check.valid) {
-    throw new Error('Please choose a valid username (3-30 characters, no spaces).');
+    throw new Error(
+      'Username must be 3 to 20 characters, start with a letter, and use only letters, numbers, or underscores (_).'
+    );
   }
 
   const phoneCheck = validateEthiopianPhone(payload.phone);
