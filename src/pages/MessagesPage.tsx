@@ -1761,11 +1761,11 @@ export function MessagesPage() {
               </div>
             )}
 
-            {/* Messages Scroll Area + Blue/Brown Chat Wallpaper + Floating Scroll-to-End Arrow */}
-            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[#efe8de] dark:bg-[#0d192b]">
+            {/* Messages Scroll Area + Sleek Dark/Black Chat Wallpaper + Floating Scroll-to-End Arrow */}
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-100 dark:bg-[#050608]">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_12%,rgba(37,99,235,0.16),transparent_54%),radial-gradient(circle_at_85%_85%,rgba(146,64,14,0.20),transparent_58%)] dark:bg-[radial-gradient(circle_at_15%_15%,rgba(37,99,235,0.36),transparent_55%),radial-gradient(circle_at_85%_82%,rgba(154,52,18,0.48),transparent_58%),linear-gradient(155deg,#0b1b34_0%,#191d2b_48%,#2b1810_100%)]"
+                className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(148,163,184,0.12),transparent_55%)] dark:bg-[radial-gradient(circle_at_50%_0%,rgba(255,255,255,0.03),transparent_55%),linear-gradient(180deg,#040507_0%,#090b10_52%,#030406_100%)]"
               />
               <div
                 ref={scrollBoxRef}
@@ -1832,7 +1832,7 @@ export function MessagesPage() {
                         parsed.kind === 'image' || parsed.kind === 'video' ? 'p-1.5' : 'px-3.5 py-2.5',
                         isMine
                           ? 'bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white shadow-blue-950/20'
-                          : 'border border-amber-900/15 bg-white/95 text-slate-900 dark:border-white/10 dark:bg-[#242124]/95 dark:text-slate-100'
+                          : 'border border-slate-200/80 bg-white text-slate-900 dark:border-white/10 dark:bg-[#1a1d24] dark:text-slate-100'
                       )}
                     >
                       {parsed.forwardedFrom && (() => {

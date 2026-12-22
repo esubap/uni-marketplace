@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AvatarCropModal } from '@/components/common/AvatarCropModal';
 import { OtpInput } from '@/components/common/OtpInput';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
@@ -109,19 +110,15 @@ export function AuthPage() {
   const phoneInputRef = useRef<HTMLInputElement | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [confirmPassword, setConfirmPassword] = useState('');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
 
   const handleAvatarSelect = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
-    setAvatarFile(file);
-    if (!file) {
-      setAvatarPreview(null);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => setAvatarPreview(typeof reader.result === 'string' ? reader.result : null);
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file) return;
+    setPendingAvatarFile(file);
   };
 
   useEffect(() => {
@@ -1183,6 +1180,16 @@ export function AuthPage() {
           )}
         </div>
       </div>
+
+      <AvatarCropModal
+        file={pendingAvatarFile}
+        onCancel={() => setPendingAvatarFile(null)}
+        onConfirm={(croppedFile, previewUrl) => {
+          setAvatarFile(croppedFile);
+          setAvatarPreview(previewUrl);
+          setPendingAvatarFile(null);
+        }}
+      />
     </div>
   );
 }

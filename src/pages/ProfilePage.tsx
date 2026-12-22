@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
+import { AvatarCropModal } from '@/components/common/AvatarCropModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkPhoneAvailable, checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
@@ -41,6 +42,7 @@ export function ProfilePage() {
   );
   const [busy, setBusy] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
@@ -158,15 +160,24 @@ export function ProfilePage() {
     }
   };
 
-  const handleAvatarChange = async (e: ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file || !user) return;
+    setMsg(null);
+    setErrMsg(null);
+    setPendingAvatarFile(file);
+  };
+
+  const handleConfirmCroppedAvatar = async (croppedFile: File) => {
+    if (!user) return;
     setMsg(null);
     setErrMsg(null);
     setUploadingAvatar(true);
     try {
-      await uploadOwnAvatar(user.id, file);
+      await uploadOwnAvatar(user.id, croppedFile);
       await refreshProfile();
+      setPendingAvatarFile(null);
       setMsg(t('profile.photoUpdated'));
     } catch (err) {
       setErrMsg(err instanceof Error ? err.message : 'Could not upload profile photo.');
@@ -471,6 +482,15 @@ export function ProfilePage() {
           </form>
         )}
       </div>
+
+      <AvatarCropModal
+        file={pendingAvatarFile}
+        busy={uploadingAvatar}
+        onCancel={() => {
+          if (!uploadingAvatar) setPendingAvatarFile(null);
+        }}
+        onConfirm={(croppedFile) => void handleConfirmCroppedAvatar(croppedFile)}
+      />
     </div>
   );
 }
