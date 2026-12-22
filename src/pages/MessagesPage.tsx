@@ -74,6 +74,7 @@ import {
   encodeChatVoiceMessage,
   encodeForwardedChatMessage,
   formatChatPreview,
+  localizePurchaseInquiryText,
   parseChatMessage,
 } from '@/utils/chatMedia';
 import { getLocalizedCategoryName } from '@/utils/category';
@@ -1370,7 +1371,7 @@ export function MessagesPage() {
                   </p>
                   {conv.last_message && (
                     <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      {formatChatPreview(conv.last_message.content)}
+                      {formatChatPreview(conv.last_message.content, t)}
                     </p>
                   )}
                 </div>
@@ -2029,13 +2030,16 @@ export function MessagesPage() {
                             </div>
                           );
                         })()
-                      ) : (
-                        <p className="whitespace-pre-wrap break-words">
-                          {chatSearchOpen && chatSearchQuery.trim()
-                            ? renderHighlightedText(parsed.text, chatSearchQuery)
-                            : parsed.text}
-                        </p>
-                      )}
+                      ) : (() => {
+                        const displayText = localizePurchaseInquiryText(parsed.text, t);
+                        return (
+                          <p className="whitespace-pre-wrap break-words">
+                            {chatSearchOpen && chatSearchQuery.trim()
+                              ? renderHighlightedText(displayText, chatSearchQuery)
+                              : displayText}
+                          </p>
+                        );
+                      })()}
                     </div>
 
                     {/* Message timestamp + "edited" label + Telegram 1/2 check receipts + Delete Trash icon */}

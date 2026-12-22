@@ -139,6 +139,8 @@
     "sellerInfo": "Odeeffannoo Gurguraa",
     "messageSeller": "Gurguraa Waliin Haasa'i",
     "sendRequest": "Gaaffii Bittaa Ergi",
+    "purchaseInquiryMsg": "Akkam! \"{{title}}\" ({{price}} ETB) yoo ammayyuu jiraate bitachuu nan barbaada.",
+    "requestSentSuccess": "Gaaffiin bittaa fi ergaan gara gurguraatti ergameera!",
     "saveFavorite": "Filatamootti Dabali",
     "savedFavorite": "Olkaa'ameera",
     "viewDetails": "Bal'inaan Ilaali",

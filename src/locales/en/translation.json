@@ -139,6 +139,8 @@
     "sellerInfo": "Seller Information",
     "messageSeller": "Chat with Seller",
     "sendRequest": "Send Purchase Request",
+    "purchaseInquiryMsg": "Hi! I am interested in your \"{{title}}\" ({{price}} ETB) and would like to buy it if it is still available.",
+    "requestSentSuccess": "Purchase request and inquiry message sent to the seller!",
     "saveFavorite": "Save Favorite",
     "savedFavorite": "Saved",
     "viewDetails": "View Details",

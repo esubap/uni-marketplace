@@ -139,6 +139,8 @@
     "sellerInfo": "የሻጭ መረጃ",
     "messageSeller": "ከሻጭ ጋር ያውሩ",
     "sendRequest": "የግዢ ጥያቄ ላክ",
+    "purchaseInquiryMsg": "ሰላም! \"{{title}}\" ({{price}} ብር) ገና ካልተሸጠ መግዛት እፈልጋለሁ።",
+    "requestSentSuccess": "የግዢ ጥያቄ እና መልዕክት ለሻጩ ተልኳል!",
     "saveFavorite": "ወደ ተወዳጅ ጨምር",
     "savedFavorite": "ተቀምጧል",
     "viewDetails": "ዝርዝር ይመልከቱ",

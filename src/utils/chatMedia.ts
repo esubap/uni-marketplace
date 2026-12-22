@@ -97,7 +97,27 @@ export function parseChatMessage(content: string): ParsedChatMessage {
   return { kind: 'text', text: body, forwardedFrom };
 }
 
-export function formatChatPreview(content: string | null | undefined): string {
+type TranslateFn = (key: string, opts?: Record<string, string>) => string;
+
+const INQUIRY_PATTERNS = [
+  /^Hi! I am interested in your "(.+?)" \(([\d,]+) ETB\) and would like to buy it if it is still available\.(?:\s*Preferred meetup date:.*)?(?:\s*Note:.*)?$/i,
+  /^ሰላም!\s*(?:ለሽያጭ ያቀረቡትን\s*)?"(.+?)"\s*\(([\d,]+)\s*ብር\)\s*ገና ካልተሸጠ መግዛት እፈልጋለሁ።$/,
+  /^Akkam!\s*(?:Meeshaa kee\s*)?"(.+?)"\s*\(([\d,]+)\s*ETB\)\s*yoo ammayyuu jiraate bitachuu nan barbaada\.$/,
+];
+
+export function localizePurchaseInquiryText(text: string, t?: TranslateFn): string {
+  if (!t) return text;
+  const trimmed = text.trim();
+  for (const rx of INQUIRY_PATTERNS) {
+    const m = trimmed.match(rx);
+    if (m) {
+      return t('market.purchaseInquiryMsg', { title: m[1], price: m[2] });
+    }
+  }
+  return text;
+}
+
+export function formatChatPreview(content: string | null | undefined, t?: TranslateFn): string {
   if (!content) return '';
   if (content.startsWith('[fwd]') && !content.includes('[/fwd]')) {
     return '↪️ Forwarded message';
@@ -112,7 +132,7 @@ export function formatChatPreview(content: string | null | undefined): string {
           ? '🎥 Video message'
           : parsed.kind === 'file'
             ? '📄 Document'
-            : parsed.text;
+            : localizePurchaseInquiryText(parsed.text, t);
   return parsed.forwardedFrom ? `↪️ ${base}` : base;
 }
 

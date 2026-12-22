@@ -141,11 +141,14 @@ export function ProductDetailsPage() {
         meetingLocation: product.location || 'Campus Meetup',
       });
 
-      const baseMsg = `Hi! I am interested in your "${product.title}" (${Number(product.price).toLocaleString()} ETB) and would like to buy it if it is still available.`;
+      const baseMsg = t('market.purchaseInquiryMsg', {
+        title: product.title,
+        price: Number(product.price).toLocaleString(),
+      });
       const convId = await getOrCreateConversation(product.id, product.user_id);
       await sendMessage(convId, user.id, baseMsg);
 
-      setFeedback('Purchase request and inquiry message sent to the seller!');
+      setFeedback(t('market.requestSentSuccess'));
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
