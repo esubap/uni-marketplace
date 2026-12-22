@@ -11,8 +11,53 @@ import {
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
 import type { NotificationItem } from '@/types';
-import { formatChatPreview } from '@/utils/chatMedia';
+import { parsePurchaseInquiry } from '@/utils/chatMedia';
+import { LocalizedChatPreview, TranslatedText } from '@/components/common/TranslatedText';
 import { cn } from '@/utils/cn';
+import { useAutoTranslate } from '@/utils/translateText';
+
+function NotificationTitle({ title }: { title: string }) {
+  const { t } = useTranslation();
+  const prFrom = title.match(/^New Purchase Request from (.+)$/i);
+  if (prFrom) return <>{t('market.newPurchaseRequestFrom', { name: prFrom[1] })}</>;
+  if (/^New Purchase Request$/i.test(title.trim())) return <>{t('market.newPurchaseRequestTitle')}</>;
+  const msgFrom = title.match(/^New message from (.+)$/i);
+  if (msgFrom) return <>{t('market.newMessageFrom', { name: msgFrom[1] })}</>;
+  return <TranslatedText text={title} fallback={title} />;
+}
+
+function NotificationBody({ body }: { body: string }) {
+  const { t, i18n } = useTranslation();
+  const offerMatch = body.match(/^(.+?) sent an offer for "(.+?)"$/i);
+  const statusMatch = body.match(/^Your request for "(.+?)" is now ([a-z]+)\.?$/i);
+  const rawTitle = offerMatch ? offerMatch[2] : statusMatch ? statusMatch[1] : null;
+  const translatedTitle = useAutoTranslate(rawTitle, i18n.language);
+
+  if (offerMatch) {
+    return (
+      <>
+        {t('market.offerSentFor', {
+          name: offerMatch[1],
+          title: translatedTitle || offerMatch[2],
+        })}
+      </>
+    );
+  }
+  if (statusMatch) {
+    return (
+      <>
+        {t('market.requestStatusUpdate', {
+          title: translatedTitle || statusMatch[1],
+          status: statusMatch[2],
+        })}
+      </>
+    );
+  }
+  if (parsePurchaseInquiry(body)) {
+    return <LocalizedChatPreview content={body} />;
+  }
+  return <LocalizedChatPreview content={body} />;
+}
 
 export function NotificationsBell() {
   const { t } = useTranslation();
@@ -183,9 +228,11 @@ export function NotificationsBell() {
                     onClick={() => void handleClick(item)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">{item.title}</p>
+                    <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      <NotificationTitle title={item.title} />
+                    </p>
                     <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                      {formatChatPreview(item.body)}
+                      <NotificationBody body={item.body} />
                     </p>
                   </button>
                   <button

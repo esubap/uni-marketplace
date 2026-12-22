@@ -44,6 +44,11 @@ import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
+import {
+  LocalizedChatPreview,
+  LocalizedInquiryText,
+  TranslatedText,
+} from '@/components/common/TranslatedText';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   blockUser,
@@ -73,8 +78,6 @@ import {
   encodeChatVideoMessage,
   encodeChatVoiceMessage,
   encodeForwardedChatMessage,
-  formatChatPreview,
-  localizePurchaseInquiryText,
   parseChatMessage,
 } from '@/utils/chatMedia';
 import { getLocalizedCategoryName } from '@/utils/category';
@@ -1367,11 +1370,14 @@ export function MessagesPage() {
                     )}
                   </div>
                   <p className="truncate text-xs font-semibold text-teal-600 dark:text-teal-400">
-                    {conv.product?.title ?? 'Direct Chat'}
+                    <TranslatedText
+                      text={conv.product?.title}
+                      fallback={t('market.directChatLabel')}
+                    />
                   </p>
                   {conv.last_message && (
                     <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                      {formatChatPreview(conv.last_message.content, t)}
+                      <LocalizedChatPreview content={conv.last_message.content} />
                     </p>
                   )}
                 </div>
@@ -1519,7 +1525,7 @@ export function MessagesPage() {
                     </div>
                     {activeConv?.product?.title && (
                       <p className="truncate text-[11px] font-semibold text-teal-600 dark:text-teal-400">
-                        {activeConv.product.title}
+                        <TranslatedText text={activeConv.product.title} />
                       </p>
                     )}
                   </div>
@@ -1751,7 +1757,11 @@ export function MessagesPage() {
                               </span>
                             </div>
                             <p className="line-clamp-2 text-xs text-slate-700 dark:text-slate-200">
-                              {renderHighlightedText(preview, chatSearchQuery)}
+                              <LocalizedInquiryText
+                                text={preview}
+                                highlightQuery={chatSearchQuery}
+                                renderHighlighted={renderHighlightedText}
+                              />
                             </p>
                           </button>
                         );
@@ -2030,16 +2040,17 @@ export function MessagesPage() {
                             </div>
                           );
                         })()
-                      ) : (() => {
-                        const displayText = localizePurchaseInquiryText(parsed.text, t);
-                        return (
-                          <p className="whitespace-pre-wrap break-words">
-                            {chatSearchOpen && chatSearchQuery.trim()
-                              ? renderHighlightedText(displayText, chatSearchQuery)
-                              : displayText}
-                          </p>
-                        );
-                      })()}
+                      ) : (
+                        <p className="whitespace-pre-wrap break-words">
+                          <LocalizedInquiryText
+                            text={parsed.text}
+                            highlightQuery={
+                              chatSearchOpen && chatSearchQuery.trim() ? chatSearchQuery : undefined
+                            }
+                            renderHighlighted={renderHighlightedText}
+                          />
+                        </p>
+                      )}
                     </div>
 
                     {/* Message timestamp + "edited" label + Telegram 1/2 check receipts + Delete Trash icon */}
@@ -2811,7 +2822,7 @@ export function MessagesPage() {
                 <div className="space-y-3 p-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-                      {viewedProduct.title}
+                      <TranslatedText text={viewedProduct.title} />
                     </h3>
                     <span
                       className={cn(
@@ -2870,7 +2881,10 @@ export function MessagesPage() {
                         type="button"
                         onClick={() => {
                           setDraft(
-                            `Hi! I am interested in your "${viewedProduct.title}" (${Number(viewedProduct.price).toLocaleString()} ETB). Is it still available?`
+                            t('market.purchaseInquiryMsg', {
+                              title: viewedProduct.title,
+                              price: Number(viewedProduct.price).toLocaleString(),
+                            })
                           );
                           setViewedProduct(null);
                           setViewedUser(null);
@@ -3004,7 +3018,7 @@ export function MessagesPage() {
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xs font-extrabold text-slate-900 dark:text-white">
-                                {item.title}
+                                <TranslatedText text={item.title} />
                               </p>
                               <p className="mt-0.5 text-xs font-extrabold text-teal-600 dark:text-teal-400">
                                 {Number(item.price).toLocaleString()} {t('common.etb')}

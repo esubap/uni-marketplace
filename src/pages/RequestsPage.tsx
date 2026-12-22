@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
+import { TranslatedText } from '@/components/common/TranslatedText';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   fetchPurchaseRequestsForUser,
@@ -35,7 +36,7 @@ export function RequestsPage() {
     <div key={req.id} className="uni-card flex flex-wrap items-center justify-between gap-4 p-4">
       <div className="space-y-1 text-xs">
         <Link to={`/products/${req.product_id}`} className="text-sm font-extrabold hover:text-teal-600">
-          {req.product?.title ?? 'Product'}
+          <TranslatedText text={req.product?.title} fallback="Product" />
         </Link>
         <p className="font-bold text-teal-600">
           Offer: {Number(req.offered_price).toLocaleString()} {t('market.currency')} · Status:{' '}

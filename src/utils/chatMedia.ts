@@ -100,19 +100,32 @@ export function parseChatMessage(content: string): ParsedChatMessage {
 type TranslateFn = (key: string, opts?: Record<string, string>) => string;
 
 const INQUIRY_PATTERNS = [
-  /^Hi! I am interested in your "(.+?)" \(([\d,]+) ETB\) and would like to buy it if it is still available\.(?:\s*Preferred meetup date:.*)?(?:\s*Note:.*)?$/i,
-  /^ሰላም!\s*(?:ለሽያጭ ያቀረቡትን\s*)?"(.+?)"\s*\(([\d,]+)\s*ብር\)\s*ገና ካልተሸጠ መግዛት እፈልጋለሁ።$/,
-  /^Akkam!\s*(?:Meeshaa kee\s*)?"(.+?)"\s*\(([\d,]+)\s*ETB\)\s*yoo ammayyuu jiraate bitachuu nan barbaada\.$/,
+  /^Hi! I am interested in your "(.+?)" \(([\d,]+) ETB\)(?: and would like to buy it(?:\s+if it is still avail[a-z.]*)?\.?|\. Is it still available\?)(?:\s*Preferred meetup date:.*)?(?:\s*Note:.*)?$/i,
+  /^ሰላም!\s*(?:ለሽያጭ ያቀረቡትን\s*)?"(.+?)"\s*\(([\d,]+)\s*ብር\)\s*ገና ካልተሸጠ መግዛት እፈልጋለሁ(?:።|\.)?$/,
+  /^Akkam!\s*(?:Meeshaa kee\s*)?"(.+?)"\s*\(([\d,]+)\s*ETB\)\s*yoo ammayyuu jiraate bitachuu nan barbaada\.?$/i,
 ];
 
-export function localizePurchaseInquiryText(text: string, t?: TranslateFn): string {
-  if (!t) return text;
+export function parsePurchaseInquiry(text: string): { title: string; price: string } | null {
   const trimmed = text.trim();
   for (const rx of INQUIRY_PATTERNS) {
     const m = trimmed.match(rx);
-    if (m) {
-      return t('market.purchaseInquiryMsg', { title: m[1], price: m[2] });
-    }
+    if (m) return { title: m[1], price: m[2] };
+  }
+  return null;
+}
+
+export function localizePurchaseInquiryText(
+  text: string,
+  t?: TranslateFn,
+  translatedTitle?: string
+): string {
+  if (!t) return text;
+  const parsed = parsePurchaseInquiry(text);
+  if (parsed) {
+    return t('market.purchaseInquiryMsg', {
+      title: translatedTitle || parsed.title,
+      price: parsed.price,
+    });
   }
   return text;
 }
