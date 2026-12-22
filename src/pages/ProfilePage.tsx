@@ -214,23 +214,25 @@ export function ProfilePage() {
                   (profile?.full_name?.[0] ?? user?.email?.[0] ?? 'U').toUpperCase()
                 )}
               </div>
-              <label
-                title={t('profile.changePhoto')}
-                className="absolute -bottom-1.5 -right-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-md transition-colors hover:bg-teal-50 hover:text-teal-600 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200 dark:hover:text-teal-400"
-              >
-                {uploadingAvatar ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Camera className="h-3.5 w-3.5" />
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingAvatar}
-                  className="hidden"
-                  onChange={handleAvatarChange}
-                />
-              </label>
+              {isEditing && (
+                <label
+                  title={t('profile.changePhoto')}
+                  className="absolute -bottom-1.5 -right-1.5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-md transition-colors hover:bg-teal-50 hover:text-teal-600 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200 dark:hover:text-teal-400"
+                >
+                  {uploadingAvatar ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="h-3.5 w-3.5" />
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploadingAvatar}
+                    className="hidden"
+                    onChange={handleAvatarChange}
+                  />
+                </label>
+              )}
             </div>
 
             <div className="min-w-0">
@@ -247,8 +249,8 @@ export function ProfilePage() {
                     {profile?.role ?? 'student'}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                  <ShieldCheck className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[8.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck className="h-2.5 w-2.5" />
                   {t('profile.verifiedStudent')}
                 </span>
               </div>
@@ -256,22 +258,6 @@ export function ProfilePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <label className="uni-btn-secondary cursor-pointer px-3 py-2 text-xs">
-              {uploadingAvatar ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Camera className="h-3.5 w-3.5" />
-              )}
-              <span>{uploadingAvatar ? t('profile.uploading') : t('profile.changePhoto')}</span>
-              <input
-                type="file"
-                accept="image/*"
-                disabled={uploadingAvatar}
-                className="hidden"
-                onChange={handleAvatarChange}
-              />
-            </label>
-
             {!isEditing ? (
               <button
                 type="button"
