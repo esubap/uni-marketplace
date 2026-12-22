@@ -471,14 +471,14 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
     .select('*')
     .in('conversation_id', convIds)
     .order('created_at', { ascending: false })
-    .limit(150);
+    .limit(400);
 
   const hiddenLocal = getLocalHiddenMessageIds(userId);
   const msgs = ((msgsData ?? []) as ChatMessageItem[]).filter(
     (m) => !hiddenLocal.has(m.id) && !(Array.isArray(m.deleted_for) && m.deleted_for.includes(userId))
   );
 
-  return (
+  const mapped = (
     convData as Array<
       ConversationItem & { buyer?: UserProfile | null; seller?: UserProfile | null }
     >
@@ -502,6 +502,19 @@ export async function fetchConversationsForUser(userId: string): Promise<Convers
       const bTime = b.last_message?.created_at ?? b.updated_at;
       return bTime.localeCompare(aTime);
     });
+
+  // Deduplicate contact rows defensively when pre-existing duplicate conversations share other_user.id
+  const byPeer = new Map<string, ConversationItem>();
+  for (const conv of mapped) {
+    const peerKey = conv.other_user?.id ?? conv.id;
+    const existing = byPeer.get(peerKey);
+    if (!existing) {
+      byPeer.set(peerKey, conv);
+    } else {
+      existing.unread_count += conv.unread_count;
+    }
+  }
+  return [...byPeer.values()];
 }
 
 export async function fetchConversationById(

@@ -21,6 +21,10 @@ function NotificationTitle({ title }: { title: string }) {
   const prFrom = title.match(/^New Purchase Request from (.+)$/i);
   if (prFrom) return <>{t('market.newPurchaseRequestFrom', { name: prFrom[1] })}</>;
   if (/^New Purchase Request$/i.test(title.trim())) return <>{t('market.newPurchaseRequestTitle')}</>;
+  if (/^Purchase Request Accepted$/i.test(title.trim())) return <>{t('market.requestAcceptedTitle')}</>;
+  if (/^Purchase Request Declined$/i.test(title.trim())) return <>{t('market.requestDeclinedTitle')}</>;
+  if (/^Purchase Completed$/i.test(title.trim())) return <>{t('market.requestCompletedTitle')}</>;
+  if (/^Purchase Request Cancelled$/i.test(title.trim())) return <>{t('market.requestCancelledTitle')}</>;
   const msgFrom = title.match(/^New message from (.+)$/i);
   if (msgFrom) return <>{t('market.newMessageFrom', { name: msgFrom[1] })}</>;
   return <TranslatedText text={title} fallback={title} />;
@@ -28,11 +32,72 @@ function NotificationTitle({ title }: { title: string }) {
 
 function NotificationBody({ body }: { body: string }) {
   const { t, i18n } = useTranslation();
+  const acceptedMatch = body.match(
+    /^Your purchase request for "(.+?)" was accepted by (.+?)\.(?:\s*You can now chat with the seller\.?)?$/i
+  );
+  const declinedMatch = body.match(/^Your purchase request for "(.+?)" was declined by (.+?)\.?$/i);
+  const completedMatch = body.match(
+    /^Your purchase of "(.+?)" with (.+?) has been marked as completed\.?$/i
+  );
+  const cancelledMatch = body.match(/^(.+?) cancelled their purchase request for "(.+?)"\.?$/i);
   const offerMatch = body.match(/^(.+?) sent an offer for "(.+?)"$/i);
   const statusMatch = body.match(/^Your request for "(.+?)" is now ([a-z]+)\.?$/i);
-  const rawTitle = offerMatch ? offerMatch[2] : statusMatch ? statusMatch[1] : null;
+
+  const rawTitle = acceptedMatch
+    ? acceptedMatch[1]
+    : declinedMatch
+      ? declinedMatch[1]
+      : completedMatch
+        ? completedMatch[1]
+        : cancelledMatch
+          ? cancelledMatch[2]
+          : offerMatch
+            ? offerMatch[2]
+            : statusMatch
+              ? statusMatch[1]
+              : null;
   const translatedTitle = useAutoTranslate(rawTitle, i18n.language);
 
+  if (acceptedMatch) {
+    return (
+      <>
+        {t('market.requestAcceptedBody', {
+          title: translatedTitle || acceptedMatch[1],
+          seller: acceptedMatch[2],
+        })}
+      </>
+    );
+  }
+  if (declinedMatch) {
+    return (
+      <>
+        {t('market.requestDeclinedBody', {
+          title: translatedTitle || declinedMatch[1],
+          seller: declinedMatch[2],
+        })}
+      </>
+    );
+  }
+  if (completedMatch) {
+    return (
+      <>
+        {t('market.requestCompletedBody', {
+          title: translatedTitle || completedMatch[1],
+          seller: completedMatch[2],
+        })}
+      </>
+    );
+  }
+  if (cancelledMatch) {
+    return (
+      <>
+        {t('market.requestCancelledBody', {
+          buyer: cancelledMatch[1],
+          title: translatedTitle || cancelledMatch[2],
+        })}
+      </>
+    );
+  }
   if (offerMatch) {
     return (
       <>

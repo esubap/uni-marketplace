@@ -18,6 +18,8 @@ export function RequestsPage() {
   const [incoming, setIncoming] = useState<PurchaseRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<PurchaseRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -27,6 +29,22 @@ export function RequestsPage() {
     setOutgoing(data.outgoing);
     setLoading(false);
   }, [user]);
+
+  const handleStatusChange = async (
+    requestId: string,
+    status: 'accepted' | 'declined' | 'completed' | 'cancelled'
+  ) => {
+    setBusyId(requestId);
+    setErrorMsg(null);
+    try {
+      await updatePurchaseRequestStatus(requestId, status);
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(() => {
     void load();
@@ -57,15 +75,17 @@ export function RequestsPage() {
           <>
             <button
               type="button"
-              onClick={() => void updatePurchaseRequestStatus(req.id, 'accepted').then(load)}
-              className="uni-btn-primary px-3 py-1.5 text-xs"
+              disabled={busyId === req.id}
+              onClick={() => void handleStatusChange(req.id, 'accepted')}
+              className="uni-btn-primary px-3 py-1.5 text-xs disabled:opacity-60"
             >
-              {t('market.accept')}
+              {busyId === req.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('market.accept')}
             </button>
             <button
               type="button"
-              onClick={() => void updatePurchaseRequestStatus(req.id, 'declined').then(load)}
-              className="uni-btn-secondary px-3 py-1.5 text-xs text-rose-600"
+              disabled={busyId === req.id}
+              onClick={() => void handleStatusChange(req.id, 'declined')}
+              className="uni-btn-secondary px-3 py-1.5 text-xs text-rose-600 disabled:opacity-60"
             >
               {t('market.decline')}
             </button>
@@ -74,17 +94,19 @@ export function RequestsPage() {
         {isSeller && req.status === 'accepted' && (
           <button
             type="button"
-            onClick={() => void updatePurchaseRequestStatus(req.id, 'completed').then(load)}
-            className="uni-btn-primary px-3 py-1.5 text-xs"
+            disabled={busyId === req.id}
+            onClick={() => void handleStatusChange(req.id, 'completed')}
+            className="uni-btn-primary px-3 py-1.5 text-xs disabled:opacity-60"
           >
-            {t('market.complete')}
+            {busyId === req.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : t('market.complete')}
           </button>
         )}
         {!isSeller && req.status === 'pending' && (
           <button
             type="button"
-            onClick={() => void updatePurchaseRequestStatus(req.id, 'cancelled').then(load)}
-            className="uni-btn-secondary px-3 py-1.5 text-xs"
+            disabled={busyId === req.id}
+            onClick={() => void handleStatusChange(req.id, 'cancelled')}
+            className="uni-btn-secondary px-3 py-1.5 text-xs disabled:opacity-60"
           >
             {t('market.cancel')}
           </button>
@@ -96,6 +118,11 @@ export function RequestsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <PageBackHeader title={t('nav.requests')} backTo="/" />
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-semibold text-rose-600 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />

@@ -578,12 +578,17 @@ BEGIN
 
   SELECT id INTO v_conv_id
   FROM public.conversations
-  WHERE product_id IS NOT DISTINCT FROM p_product_id
-    AND buyer_id = auth.uid()
-    AND seller_id = p_seller_id
+  WHERE (buyer_id = auth.uid() AND seller_id = p_seller_id)
+     OR (buyer_id = p_seller_id AND seller_id = auth.uid())
+  ORDER BY updated_at DESC, created_at ASC
   LIMIT 1;
 
   IF v_conv_id IS NOT NULL THEN
+    IF p_product_id IS NOT NULL THEN
+      UPDATE public.conversations
+      SET product_id = p_product_id, updated_at = now()
+      WHERE id = v_conv_id;
+    END IF;
     RETURN v_conv_id;
   END IF;
 
@@ -620,11 +625,14 @@ SET search_path = public
 AS $$
 DECLARE
   v_buyer_name text;
+  v_seller_name text;
   v_prod_title text;
   v_prod_price numeric;
   v_price_text text;
+  v_conv_id uuid;
 BEGIN
   SELECT full_name INTO v_buyer_name FROM public.profiles WHERE id = NEW.buyer_id;
+  SELECT full_name INTO v_seller_name FROM public.profiles WHERE id = NEW.seller_id;
   SELECT title, price INTO v_prod_title, v_prod_price FROM public.products WHERE id = NEW.product_id;
 
   IF TG_OP = 'INSERT' THEN
@@ -638,14 +646,53 @@ BEGIN
       '/requests'
     );
   ELSIF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
-    INSERT INTO public.notifications (user_id, title, body, type, link)
-    VALUES (
-      NEW.buyer_id,
-      'Purchase Request ' || initcap(NEW.status),
-      'Your request for "' || coalesce(v_prod_title, 'item') || '" is now ' || NEW.status || '.',
-      'purchase_request',
-      '/requests'
-    );
+    IF NEW.status = 'accepted' THEN
+      SELECT id INTO v_conv_id
+      FROM public.conversations
+      WHERE (buyer_id = NEW.buyer_id AND seller_id = NEW.seller_id)
+         OR (buyer_id = NEW.seller_id AND seller_id = NEW.buyer_id)
+      ORDER BY updated_at DESC
+      LIMIT 1;
+
+      INSERT INTO public.notifications (user_id, title, body, type, link)
+      VALUES (
+        NEW.buyer_id,
+        'Purchase Request Accepted',
+        'Your purchase request for "' || coalesce(v_prod_title, 'item') || '" was accepted by ' || coalesce(v_seller_name, 'the seller') || '. You can now chat with the seller.',
+        'purchase_request',
+        CASE
+          WHEN v_conv_id IS NOT NULL THEN '/messages?conv=' || v_conv_id
+          ELSE '/messages?user=' || NEW.seller_id
+        END
+      );
+    ELSIF NEW.status = 'declined' THEN
+      INSERT INTO public.notifications (user_id, title, body, type, link)
+      VALUES (
+        NEW.buyer_id,
+        'Purchase Request Declined',
+        'Your purchase request for "' || coalesce(v_prod_title, 'item') || '" was declined by ' || coalesce(v_seller_name, 'the seller') || '.',
+        'purchase_request',
+        '/requests'
+      );
+    ELSIF NEW.status = 'completed' THEN
+      INSERT INTO public.notifications (user_id, title, body, type, link)
+      VALUES (
+        NEW.buyer_id,
+        'Purchase Completed',
+        'Your purchase of "' || coalesce(v_prod_title, 'item') || '" with ' || coalesce(v_seller_name, 'the seller') || ' has been marked as completed.',
+        'purchase_request',
+        '/requests'
+      );
+    ELSIF NEW.status = 'cancelled' THEN
+      INSERT INTO public.notifications (user_id, title, body, type, link)
+      VALUES (
+        NEW.seller_id,
+        'Purchase Request Cancelled',
+        coalesce(v_buyer_name, 'The buyer') || ' cancelled their purchase request for "' || coalesce(v_prod_title, 'item') || '".',
+        'purchase_request',
+        '/requests'
+      );
+    END IF;
   END IF;
   RETURN NEW;
 END;
@@ -673,17 +720,14 @@ BEGIN
   v_recipient := CASE WHEN NEW.sender_id = v_conv.buyer_id THEN v_conv.seller_id ELSE v_conv.buyer_id END;
 
   -- Skip duplicate notification when an auto-inquiry message accompanies a just-submitted purchase request
-  IF v_conv.product_id IS NOT NULL
-     AND NEW.sender_id = v_conv.buyer_id
-     AND (
+  IF (
        NEW.content LIKE 'Hi! I am interested in your %'
        OR NEW.content LIKE 'ሰላም! %'
        OR NEW.content LIKE 'Akkam! %'
      )
      AND EXISTS (
        SELECT 1 FROM public.purchase_requests pr
-       WHERE pr.product_id = v_conv.product_id
-         AND pr.buyer_id = NEW.sender_id
+       WHERE pr.buyer_id = NEW.sender_id
          AND pr.seller_id = v_recipient
          AND pr.created_at >= now() - interval '20 seconds'
      ) THEN
