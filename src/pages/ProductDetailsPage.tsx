@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   AtSign,
-  Calendar,
   CheckCircle2,
   Eye,
   Flag,
@@ -46,8 +45,6 @@ export function ProductDetailsPage() {
   const [isFav, setIsFav] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const [preferredDate, setPreferredDate] = useState('');
-  const [note, setNote] = useState('');
   const [busyRequest, setBusyRequest] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -117,10 +114,6 @@ export function ProductDetailsPage() {
 
   const isOwner = user?.id === product.user_id;
 
-  // Local calendar date (YYYY-MM-DD) so past meetup dates cannot be chosen
-  const now = new Date();
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
   const handleChat = async () => {
     if (!user) {
       navigate('/auth?mode=login');
@@ -139,11 +132,6 @@ export function ProductDetailsPage() {
     setBusyRequest(true);
     setFeedback(null);
     setErrorMsg(null);
-    if (preferredDate && preferredDate < todayIso) {
-      setErrorMsg('Please select today or a future meetup date.');
-      setBusyRequest(false);
-      return;
-    }
     try {
       await createPurchaseRequest({
         productId: product.id,
@@ -151,19 +139,13 @@ export function ProductDetailsPage() {
         sellerId: product.user_id,
         offeredPrice: Number(product.price),
         meetingLocation: product.location || 'Campus Meetup',
-        preferredDate: preferredDate || undefined,
-        message: note.trim() || undefined,
       });
 
       const baseMsg = `Hi! I am interested in your "${product.title}" (${Number(product.price).toLocaleString()} ETB) and would like to buy it if it is still available.`;
-      const datePart = preferredDate ? ` Preferred meetup date: ${preferredDate}.` : '';
-      const extraNote = note.trim() ? ` Note: ${note.trim()}` : '';
       const convId = await getOrCreateConversation(product.id, product.user_id);
-      await sendMessage(convId, user.id, `${baseMsg}${datePart}${extraNote}`);
+      await sendMessage(convId, user.id, baseMsg);
 
       setFeedback('Purchase request and inquiry message sent to the seller!');
-      setPreferredDate('');
-      setNote('');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
     } finally {
@@ -394,50 +376,6 @@ export function ProductDetailsPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-500 dark:text-slate-400">
-                    {t('market.preferredDate')}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="date"
-                      min={todayIso}
-                      value={preferredDate}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val && val < todayIso) {
-                          setErrorMsg('Past dates cannot be selected. Please pick today or a future date.');
-                          setPreferredDate('');
-                          return;
-                        }
-                        setErrorMsg(null);
-                        setPreferredDate(val);
-                      }}
-                      onClick={(e) => {
-                        try {
-                          (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
-                        } catch {
-                          // Native mobile browser handles tap directly
-                        }
-                      }}
-                      className={`uni-input uni-date-input pr-10 ${!preferredDate ? 'uni-date-empty' : ''}`}
-                    />
-                    {!preferredDate && (
-                      <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">
-                        dd/mm/yyyy
-                      </span>
-                    )}
-                    <Calendar className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  </div>
-                </div>
-
-                <textarea
-                  rows={2}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={t('market.noteOptional')}
-                  className="uni-input"
-                />
                 <button type="submit" disabled={busyRequest} className="uni-btn-primary w-full text-xs">
                   {busyRequest ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   <span>{t('market.sendRequest')}</span>
