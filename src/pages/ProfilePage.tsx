@@ -57,16 +57,16 @@ export function ProfilePage() {
     setUsernameStatus('idle');
   };
 
-  // Sync loaded Supabase profile into form fields whenever profile hydrates or refreshes
+  // Sync loaded Supabase profile into form fields only when not actively editing
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || isEditing) return;
     setFullName(profile.full_name ?? '');
     setUsername(profile.username ?? '');
     setDepartment(profile.department ?? '');
     setYearOfStudy(profile.year_of_study ?? '1st Year');
     setPhone(extractEthiopianSubscriberDigits(profile.phone ?? ''));
     setBio(hasMeaningfulBio(profile.bio) ? (profile.bio ?? '') : '');
-  }, [profile]);
+  }, [isEditing, profile]);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -143,9 +143,9 @@ export function ProfilePage() {
       }
 
       await updateOwnProfile(user.id, {
-        full_name: fullName,
+        full_name: fullName.trim(),
         username: username.trim(),
-        department,
+        department: department.trim(),
         year_of_study: yearOfStudy,
         phone: phoneCheck.normalized,
         bio: bio.trim() || null,
