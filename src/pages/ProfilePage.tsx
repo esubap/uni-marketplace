@@ -118,17 +118,29 @@ export function ProfilePage() {
       return;
     }
 
-    const phoneCheck = validateEthiopianPhone(`+251${phone}`);
-    if (!phoneCheck.valid) {
-      setErrMsg(t('auth.phoneInvalid'));
-      return;
+    const currentPhoneDigits = extractEthiopianSubscriberDigits(profile?.phone ?? '');
+    const phoneChanged = phone !== currentPhoneDigits;
+    let normalizedPhoneToSave: string | undefined;
+
+    if (phoneChanged || !currentPhoneDigits) {
+      const phoneCheck = validateEthiopianPhone(`+251${phone}`);
+      if (!phoneCheck.valid) {
+        setErrMsg(t('auth.phoneInvalid'));
+        return;
+      }
+      normalizedPhoneToSave = phoneCheck.normalized;
     }
+
+    const usernameChanged =
+      username.trim().toLowerCase() !== (profile?.username ?? '').trim().toLowerCase();
 
     setBusy(true);
     try {
       const [isFree, phoneFree] = await Promise.all([
-        checkUsernameAvailable(username, user.id),
-        checkPhoneAvailable(phoneCheck.normalized, user.id),
+        usernameChanged ? checkUsernameAvailable(username, user.id) : Promise.resolve(true),
+        normalizedPhoneToSave
+          ? checkPhoneAvailable(normalizedPhoneToSave, user.id)
+          : Promise.resolve(true),
       ]);
       if (!isFree) {
         setUsernameStatus('taken');
@@ -147,7 +159,7 @@ export function ProfilePage() {
         username: username.trim(),
         department: department.trim(),
         year_of_study: yearOfStudy,
-        phone: phoneCheck.normalized,
+        ...(normalizedPhoneToSave ? { phone: normalizedPhoneToSave } : {}),
         bio: bio.trim() || null,
       });
       await refreshProfile();
