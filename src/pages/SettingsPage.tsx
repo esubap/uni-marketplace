@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  BellRing,
   ChevronRight,
   ClipboardList,
   Globe,
@@ -28,6 +29,12 @@ import i18n, { saveLanguagePreference } from '@/locales/i18n';
 import { updateOwnProfile, verifyCurrentPasswordAndUpdate } from '@/services/authService';
 import type { LanguageCode } from '@/types';
 import { cn } from '@/utils/cn';
+import {
+  getDeviceNotificationPermission,
+  requestDeviceNotificationPermission,
+  showDeviceNotification,
+  type DeviceNotifPermission,
+} from '@/utils/deviceNotifications';
 
 export function SettingsPage() {
   const { t } = useTranslation();
@@ -44,6 +51,9 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [notifPerm, setNotifPerm] = useState<DeviceNotifPermission>(() =>
+    getDeviceNotificationPermission()
+  );
 
   const isStaff = Boolean(
     (profile && ['admin', 'moderator'].includes(profile.role)) ||
@@ -248,6 +258,66 @@ export function SettingsPage() {
           </button>
         </div>
       </div>
+
+      {/* Device Control Panel Notifications */}
+      {notifPerm !== 'unsupported' && (
+        <div className="uni-card flex flex-wrap items-center justify-between gap-3 p-6">
+          <div className="space-y-1">
+            <h2 className="flex items-center gap-2 text-base font-extrabold">
+              <BellRing className="h-4 w-4 text-teal-600" />
+              <span>Phone & Control Panel Alerts</span>
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {notifPerm === 'granted'
+                ? 'Active — new chat messages & purchase alerts appear in your notification panel with the Uni Marketplace logo.'
+                : notifPerm === 'denied'
+                  ? 'Blocked in browser settings. Allow notifications for this site in Chrome/browser settings to receive control panel alerts.'
+                  : 'Get Telegram-style chat & purchase alerts in your notification panel while Uni Marketplace is open in the background.'}
+            </p>
+          </div>
+          {notifPerm === 'default' ? (
+            <button
+              type="button"
+              onClick={() => {
+                void requestDeviceNotificationPermission().then((perm) => {
+                  setNotifPerm(perm);
+                  if (perm === 'granted') {
+                    void showDeviceNotification({
+                      title: 'Uni Marketplace Alerts Enabled',
+                      body: 'New chat messages and purchase updates will appear here.',
+                      url: '/messages',
+                      tag: 'uni-test',
+                    });
+                    showToast('Control panel alerts enabled!', { variant: 'success' });
+                  } else if (perm === 'denied') {
+                    showToast('Notifications blocked in browser settings.', { variant: 'warning' });
+                  }
+                });
+              }}
+              className="uni-btn-primary text-xs"
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              <span>Enable Alerts</span>
+            </button>
+          ) : notifPerm === 'granted' ? (
+            <button
+              type="button"
+              onClick={() => {
+                void showDeviceNotification({
+                  title: 'Uni Marketplace',
+                  body: 'Control panel notifications are working with your Uni Marketplace logo.',
+                  url: '/messages',
+                  tag: 'uni-test',
+                });
+                showToast('Test notification sent to your notification bar!', { variant: 'info' });
+              }}
+              className="uni-btn-secondary text-xs"
+            >
+              Test Alert
+            </button>
+          ) : null}
+        </div>
+      )}
 
       {/* Security & Password Update */}
       {user && (

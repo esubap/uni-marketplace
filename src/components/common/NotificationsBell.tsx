@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Bell, CheckCheck, X } from 'lucide-react';
+import { Bell, BellRing, CheckCheck, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   deleteNotification,
   fetchNotifications,
@@ -11,9 +12,19 @@ import {
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
 import type { NotificationItem } from '@/types';
-import { parsePurchaseInquiry } from '@/utils/chatMedia';
+import { formatChatPreview, parsePurchaseInquiry } from '@/utils/chatMedia';
 import { LocalizedChatPreview, TranslatedText } from '@/components/common/TranslatedText';
 import { cn } from '@/utils/cn';
+import {
+  claimNotificationAnnouncement,
+  getDeviceNotificationPermission,
+  isNotifSeededForUser,
+  requestDeviceNotificationPermission,
+  resetNotificationTracker,
+  seedKnownNotifications,
+  showDeviceNotification,
+  type DeviceNotifPermission,
+} from '@/utils/deviceNotifications';
 import { useAutoTranslate } from '@/utils/translateText';
 
 function NotificationTitle({ title }: { title: string }) {
@@ -127,15 +138,83 @@ function NotificationBody({ body }: { body: string }) {
 export function NotificationsBell() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const instanceId = useId();
 
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
+  const [notifPerm, setNotifPerm] = useState<DeviceNotifPermission>(() =>
+    getDeviceNotificationPermission()
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const formatAlertTitle = useCallback(
+    (title: string) => {
+      const prFrom = title.match(/^New Purchase Request from (.+)$/i);
+      if (prFrom) return t('market.newPurchaseRequestFrom', { name: prFrom[1] });
+      if (/^New Purchase Request$/i.test(title.trim())) return t('market.newPurchaseRequestTitle');
+      if (/^Purchase Request Accepted$/i.test(title.trim())) return t('market.requestAcceptedTitle');
+      if (/^Purchase Request Declined$/i.test(title.trim())) return t('market.requestDeclinedTitle');
+      if (/^Purchase Completed$/i.test(title.trim())) return t('market.requestCompletedTitle');
+      if (/^Purchase Request Cancelled$/i.test(title.trim())) return t('market.requestCancelledTitle');
+      const msgFrom = title.match(/^New message from (.+)$/i);
+      if (msgFrom) return t('market.newMessageFrom', { name: msgFrom[1] });
+      return title;
+    },
+    [t]
+  );
+
+  const announceIfFresh = useCallback(
+    (item: NotificationItem) => {
+      if (item.is_read || !claimNotificationAnnouncement(item.id)) return;
+
+      const alertTitle = formatAlertTitle(item.title);
+      const alertBody = formatChatPreview(item.body, t);
+
+      const linkConvMatch = item.link?.match(/[?&]conv=([^&]+)/);
+      const currentConv =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('conv')
+          : null;
+      const inSameVisibleChat =
+        typeof window !== 'undefined' &&
+        !document.hidden &&
+        window.location.pathname === '/messages' &&
+        Boolean(linkConvMatch?.[1]) &&
+        currentConv === linkConvMatch?.[1];
+
+      if (inSameVisibleChat) return;
+
+      if (typeof document !== 'undefined' && !document.hidden) {
+        showToast(`${alertTitle} — ${alertBody}`, {
+          variant: 'info',
+          durationMs: 3600,
+          actions: item.link
+            ? [{ label: item.link.startsWith('/messages') ? t('nav.messages') : 'View', to: item.link, primary: true }]
+            : undefined,
+        });
+      }
+
+      if (
+        (typeof document !== 'undefined' && document.hidden) ||
+        window.location.pathname !== '/messages' ||
+        currentConv !== linkConvMatch?.[1]
+      ) {
+        void showDeviceNotification({
+          title: alertTitle,
+          body: alertBody,
+          url: item.link || '/',
+          tag: item.link || item.id,
+        });
+      }
+    },
+    [formatAlertTitle, showToast, t]
+  );
 
   useEffect(() => {
     if (!open) return;
+    setNotifPerm(getDeviceNotificationPermission());
     const handleOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
@@ -147,16 +226,27 @@ export function NotificationsBell() {
 
   const load = useCallback(async () => {
     if (!user) {
+      resetNotificationTracker();
       setItems([]);
       return;
     }
     try {
       const list = await fetchNotifications(user.id);
+      if (!isNotifSeededForUser(user.id)) {
+        seedKnownNotifications(
+          user.id,
+          list.map((n) => n.id)
+        );
+      } else {
+        for (const n of list) {
+          announceIfFresh(n);
+        }
+      }
       setItems(list);
     } catch {
       // Ignore transient notification fetch errors
     }
-  }, [user]);
+  }, [announceIfFresh, user]);
 
   useEffect(() => {
     if (!user) return;
@@ -178,8 +268,9 @@ export function NotificationsBell() {
             },
             (payload) => {
               if (payload.eventType === 'INSERT' && payload.new && typeof payload.new === 'object' && 'id' in payload.new) {
+                const incoming = payload.new as NotificationItem;
+                announceIfFresh(incoming);
                 setItems((prev) => {
-                  const incoming = payload.new as NotificationItem;
                   return prev.some((n) => n.id === incoming.id) ? prev : [incoming, ...prev].slice(0, 30);
                 });
               } else {
@@ -201,7 +292,7 @@ export function NotificationsBell() {
       window.clearInterval(timer);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
-  }, [instanceId, load, user]);
+  }, [announceIfFresh, instanceId, load, user]);
 
   if (!user) return null;
   const unread = items.filter((n) => !n.is_read).length;
@@ -276,6 +367,29 @@ export function NotificationsBell() {
               </button>
             )}
           </div>
+          {notifPerm === 'default' && (
+            <button
+              type="button"
+              onClick={() => {
+                void requestDeviceNotificationPermission().then((perm) => {
+                  setNotifPerm(perm);
+                  if (perm === 'granted') {
+                    void showDeviceNotification({
+                      title: 'Uni Marketplace Alerts Enabled',
+                      body: 'You will now receive message and purchase alerts in your notification bar.',
+                      url: '/messages',
+                      tag: 'uni-enabled',
+                    });
+                    showToast('Control panel alerts enabled!', { variant: 'success', durationMs: 3000 });
+                  }
+                });
+              }}
+              className="flex w-full items-center justify-center gap-1.5 border-b border-teal-200/70 bg-teal-50/80 px-3 py-2 text-[11px] font-bold text-teal-700 transition-colors hover:bg-teal-100/80 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-300"
+            >
+              <BellRing className="h-3.5 w-3.5 shrink-0" />
+              <span>Turn on phone control panel alerts</span>
+            </button>
+          )}
           <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto dark:divide-navy-800">
             {items.length === 0 ? (
               <p className="p-5 text-center text-xs text-slate-500">No notifications yet.</p>

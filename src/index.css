@@ -10,13 +10,14 @@
   body {
     font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans Ethiopic', system-ui, sans-serif;
     overflow-x: hidden;
+    overflow-x: clip;
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
 @layer components {
   .uni-card {
-    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card transition-shadow duration-200 dark:border-navy-700/80 dark:bg-navy-850;
+    @apply rounded-2xl border border-slate-200/90 bg-white shadow-card dark:border-navy-700/80 dark:bg-navy-850;
   }
 
   .uni-surface {
@@ -77,21 +78,22 @@
 @keyframes uniToastBounceIn {
   0% {
     opacity: 0;
-    transform: translateY(16px) scale(0.94);
+    transform: translate3d(0, 12px, 0);
   }
   45% {
     opacity: 1;
-    transform: translateY(-5px) scale(1.015);
+    transform: translate3d(0, -4px, 0);
   }
   72% {
-    transform: translateY(2px) scale(0.995);
+    transform: translate3d(0, 2px, 0);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 .uni-toast-enter {
-  animation: uniToastBounceIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: uniToastBounceIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }

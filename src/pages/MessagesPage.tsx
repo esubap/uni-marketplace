@@ -2096,7 +2096,7 @@ export function MessagesPage() {
                   onClick={scrollToBottomAndMarkRead}
                   aria-label="Go to latest message"
                   title="Go to latest message"
-                  className="absolute bottom-3 right-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg backdrop-blur-xs transition-transform hover:scale-105 hover:bg-teal-50 dark:border-navy-600 dark:bg-navy-800/95 dark:text-slate-100 dark:hover:bg-navy-700"
+                  className="absolute bottom-3 right-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-700 shadow-lg md:backdrop-blur-xs transition-transform hover:scale-105 hover:bg-teal-50 dark:border-navy-600 dark:bg-navy-800/95 dark:text-slate-100 dark:hover:bg-navy-700"
                 >
                   <ArrowDown className="h-4 w-4" />
                   {messages.filter((m) => m.sender_id !== user?.id && !m.is_read).length > 0 && (
@@ -2451,7 +2451,7 @@ export function MessagesPage() {
           onClick={() => {
             if (!reportBusy) setReportModalOpen(false);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 md:backdrop-blur-xs"
         >
           <form
             onSubmit={handleSubmitChatReport}
@@ -2506,7 +2506,7 @@ export function MessagesPage() {
           onClick={() => {
             if (!deletingMsg) setPendingDeleteIds(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 md:backdrop-blur-xs"
         >
           <div
             role="dialog"
@@ -2568,7 +2568,7 @@ export function MessagesPage() {
           onClick={() => {
             if (!forwarding) setForwardMsgs(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 md:backdrop-blur-xs"
         >
           <div
             role="dialog"
@@ -2727,7 +2727,7 @@ export function MessagesPage() {
             setViewedProduct(null);
             setViewedUser(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 md:backdrop-blur-xs"
         >
           <div
             role="dialog"
@@ -2750,7 +2750,7 @@ export function MessagesPage() {
             {viewedProduct ? (
               <div>
                 {/* Inline Product Top Back Bar */}
-                <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 pr-12 backdrop-blur-xs dark:border-navy-700/80 dark:bg-navy-900/95">
+                <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-slate-200/80 bg-white/95 px-4 py-3 pr-12 md:backdrop-blur-xs dark:border-navy-700/80 dark:bg-navy-900/95">
                   <button
                     type="button"
                     onClick={() => {

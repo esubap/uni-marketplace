@@ -976,7 +976,7 @@ export function AdminPage() {
               setMaintPasswordErr(null);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 md:backdrop-blur-xs"
         >
           <form
             onSubmit={handleSubmitMaintenancePassword}

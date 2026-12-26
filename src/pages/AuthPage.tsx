@@ -57,15 +57,6 @@ export function AuthPage() {
 
   const initialMode = (searchParams.get('mode') as AuthMode | null) ?? 'login';
   const nextPath = searchParams.get('next') ?? '/';
-  const reasonParam = searchParams.get('reason');
-  const reasonNotice =
-    reasonParam === 'request'
-      ? t('auth.signInRequiredRequest')
-      : reasonParam === 'contact'
-        ? t('auth.signInRequiredContact')
-        : reasonParam === 'favorite'
-          ? t('auth.signInRequiredFavorite')
-          : null;
 
   const [mode, setMode] = useState<AuthMode>(
     initialMode === 'register' || initialMode === 'forgot'
@@ -124,12 +115,6 @@ export function AuthPage() {
     const tId = window.setTimeout(() => _setSuccessMsg(null), 3600);
     return () => window.clearTimeout(tId);
   }, [successMsg]);
-
-  useEffect(() => {
-    if (reasonNotice) {
-      showToast(reasonNotice, { variant: 'warning', durationMs: 4500 });
-    }
-  }, [reasonNotice, showToast]);
   const [passwordError, setPasswordError] = useState(false);
   const [otpError, setOtpError] = useState(false);
   const [otpResentInline, setOtpResentInline] = useState(false);
@@ -665,13 +650,6 @@ export function AuthPage() {
           {(errorMsg || accountNotice) && (
             <div className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-semibold leading-snug text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
               {errorMsg ?? accountNotice}
-            </div>
-          )}
-
-          {reasonNotice && !errorMsg && !accountNotice && !successMsg && (
-            <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-snug text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200">
-              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>{reasonNotice}</span>
             </div>
           )}
 
