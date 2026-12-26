@@ -260,7 +260,7 @@ export function MessagesPage() {
   const selectHoldTimerRef = useRef<number | null>(null);
   const holdStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const suppressBubbleClickRef = useRef(false);
-  const draftInputRef = useRef<HTMLInputElement | null>(null);
+  const draftInputRef = useRef<HTMLTextAreaElement | null>(null);
 
   // Hold-to-record state (Voice or Video toggleable)
   const [recordMode, setRecordMode] = useState<RecordMode>('audio');
@@ -1270,6 +1270,16 @@ export function MessagesPage() {
     jumpToChatMatch(chatSearchMatches[nextIdx].msg.id);
   };
 
+  useEffect(() => {
+    const el = draftInputRef.current;
+    if (!el || isRecording) return;
+    el.style.height = 'auto';
+    const maxHeight = 124; // Expands up to ~5 lines, then scrolls inside box
+    const nextHeight = Math.min(el.scrollHeight, maxHeight);
+    el.style.height = `${Math.max(40, nextHeight)}px`;
+    el.style.overflowY = el.scrollHeight > maxHeight ? 'auto' : 'hidden';
+  }, [draft, isRecording]);
+
   const handleInsertEmoji = (emoji: string) => {
     const input = draftInputRef.current;
     if (input && typeof input.selectionStart === 'number' && typeof input.selectionEnd === 'number') {
@@ -2221,7 +2231,7 @@ export function MessagesPage() {
 
               <form
                 onSubmit={handleSendText}
-                className="relative flex min-w-0 items-center gap-1.5 border-t border-slate-200 p-2.5 dark:border-navy-700 sm:gap-2 sm:p-3"
+                className="relative flex min-w-0 items-end gap-1.5 border-t border-slate-200 p-2.5 dark:border-navy-700 sm:gap-2 sm:p-3"
               >
                 <input
                   ref={galleryInputRef}
@@ -2299,14 +2309,28 @@ export function MessagesPage() {
                     <span className="shrink-0 text-[10px] opacity-80">Release to prepare</span>
                   </div>
                 ) : (
-                  <input
+                  <textarea
                     ref={draftInputRef}
-                    type="text"
+                    rows={1}
                     value={draft}
                     disabled={sending}
                     onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                        const isTouch =
+                          typeof window !== 'undefined' &&
+                          window.matchMedia('(pointer: coarse)').matches;
+                        if (!isTouch) {
+                          e.preventDefault();
+                          if (draft.trim() && !sending) {
+                            e.currentTarget.form?.requestSubmit();
+                          }
+                        }
+                      }
+                    }}
                     placeholder={editingMsg ? 'Edit your message...' : 'Write a message...'}
-                    className="uni-input min-w-0 flex-1"
+                    className="uni-input min-h-[40px] min-w-0 flex-1 resize-none overflow-x-hidden break-words py-2 leading-5"
+                    style={{ overflowWrap: 'anywhere' }}
                   />
                 )}
 
