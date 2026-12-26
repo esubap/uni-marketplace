@@ -158,6 +158,8 @@
     "requestCompletedBody": "Your purchase of \"{{title}}\" with {{seller}} has been marked as completed.",
     "requestCancelledBody": "{{buyer}} cancelled their purchase request for \"{{title}}\".",
     "directChatLabel": "Direct Chat",
+    "reply": "Reply",
+    "markAsRead": "Mark as read",
     "saveFavorite": "Save Favorite",
     "savedFavorite": "Saved",
     "addedFavorite": "Added to favorites!",

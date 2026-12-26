@@ -158,6 +158,8 @@
     "requestCompletedBody": "ከ{{seller}} ጋር የፈጸሙት የ\"{{title}}\" ግዢ እንደተጠናቀቀ ምልክት ተደርጎበታል።",
     "requestCancelledBody": "{{buyer}} ለ\"{{title}}\" የላኩትን የግዢ ጥያቄ ሰርዘዋል።",
     "directChatLabel": "ቀጥታ ውይይት",
+    "reply": "መልስ",
+    "markAsRead": "ተነቧል",
     "saveFavorite": "ወደ ተወዳጅ ጨምር",
     "savedFavorite": "ተቀምጧል",
     "addedFavorite": "ወደ ተወዳጆች ታክሏል!",

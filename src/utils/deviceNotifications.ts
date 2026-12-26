@@ -22,24 +22,41 @@ export async function requestDeviceNotificationPermission(): Promise<DeviceNotif
   }
 }
 
+export interface DeviceNotifAction {
+  action: string;
+  title: string;
+}
+
 export async function showDeviceNotification(payload: {
   title: string;
   body: string;
   url?: string;
   tag?: string;
+  notificationId?: string;
+  convId?: string;
+  actions?: DeviceNotifAction[];
 }): Promise<boolean> {
   if (!isDeviceNotificationSupported() || Notification.permission !== 'granted') {
     return false;
   }
 
-  const options: NotificationOptions & { vibrate?: number[]; renotify?: boolean } = {
+  const options: NotificationOptions & {
+    vibrate?: number[];
+    renotify?: boolean;
+    actions?: DeviceNotifAction[];
+  } = {
     body: payload.body,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: payload.tag ?? `uni-${Date.now()}`,
     renotify: true,
     vibrate: [140, 60, 140],
-    data: { url: payload.url ?? '/' },
+    data: {
+      url: payload.url ?? '/',
+      notificationId: payload.notificationId ?? null,
+      convId: payload.convId ?? null,
+    },
+    ...(payload.actions?.length ? { actions: payload.actions } : {}),
   };
 
   try {

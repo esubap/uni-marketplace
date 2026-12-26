@@ -15,7 +15,8 @@ export type ToastVariant = 'info' | 'warning' | 'success' | 'error';
 
 export interface ToastAction {
   label: string;
-  to: string;
+  to?: string;
+  onClick?: () => void;
   primary?: boolean;
 }
 
@@ -153,20 +154,41 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
             {toast.actions && toast.actions.length > 0 && (
               <div className="flex flex-wrap items-center justify-end gap-1.5 pl-5">
-                {toast.actions.map((action) => (
-                  <Link
-                    key={action.to + action.label}
-                    to={action.to}
-                    onClick={hideToast}
-                    className={
-                      action.primary
-                        ? 'uni-btn-primary rounded-lg px-2.5 py-1 text-[10px]'
-                        : 'uni-btn-secondary rounded-lg px-2.5 py-1 text-[10px]'
-                    }
-                  >
-                    {action.label}
-                  </Link>
-                ))}
+                {toast.actions.map((action, idx) =>
+                  action.to ? (
+                    <Link
+                      key={`${action.label}-${idx}`}
+                      to={action.to}
+                      onClick={() => {
+                        action.onClick?.();
+                        hideToast();
+                      }}
+                      className={
+                        action.primary
+                          ? 'uni-btn-primary rounded-lg px-2.5 py-1 text-[10px]'
+                          : 'uni-btn-secondary rounded-lg px-2.5 py-1 text-[10px]'
+                      }
+                    >
+                      {action.label}
+                    </Link>
+                  ) : (
+                    <button
+                      key={`${action.label}-${idx}`}
+                      type="button"
+                      onClick={() => {
+                        action.onClick?.();
+                        hideToast();
+                      }}
+                      className={
+                        action.primary
+                          ? 'uni-btn-primary rounded-lg px-2.5 py-1 text-[10px]'
+                          : 'uni-btn-secondary rounded-lg px-2.5 py-1 text-[10px]'
+                      }
+                    >
+                      {action.label}
+                    </button>
+                  )
+                )}
               </div>
             )}
           </div>

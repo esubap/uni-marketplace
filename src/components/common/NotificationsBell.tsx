@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Bell, BellRing, CheckCheck, X } from 'lucide-react';
+import { Bell, BellRing, Check, CheckCheck, CornerUpLeft, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,6 +8,7 @@ import {
   deleteNotification,
   fetchNotifications,
   markAllNotificationsRead,
+  markConversationMessagesRead,
   markNotificationRead,
 } from '@/services/marketplaceService';
 import { supabase } from '@/services/supabase';
@@ -165,6 +166,27 @@ export function NotificationsBell() {
     [t]
   );
 
+  const getConvIdFromLink = (link?: string | null) => link?.match(/[?&]conv=([^&]+)/)?.[1] ?? null;
+
+  const getReplyLink = (link?: string | null) => {
+    if (!link) return '/messages';
+    if (!link.startsWith('/messages')) return link;
+    return link.includes('reply=1') ? link : `${link}${link.includes('?') ? '&' : '?'}reply=1`;
+  };
+
+  const handleQuickMarkRead = useCallback(
+    async (item: { id: string; link?: string | null }) => {
+      if (!user) return;
+      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n)));
+      await markNotificationRead(item.id);
+      const convId = getConvIdFromLink(item.link);
+      if (convId) {
+        await markConversationMessagesRead(convId, user.id);
+      }
+    },
+    [user]
+  );
+
   const announceIfFresh = useCallback(
     (item: NotificationItem) => {
       if (item.is_read || !claimNotificationAnnouncement(item.id)) return;
@@ -172,7 +194,7 @@ export function NotificationsBell() {
       const alertTitle = formatAlertTitle(item.title);
       const alertBody = formatChatPreview(item.body, t);
 
-      const linkConvMatch = item.link?.match(/[?&]conv=([^&]+)/);
+      const targetConvId = getConvIdFromLink(item.link);
       const currentConv =
         typeof window !== 'undefined'
           ? new URLSearchParams(window.location.search).get('conv')
@@ -181,35 +203,59 @@ export function NotificationsBell() {
         typeof window !== 'undefined' &&
         !document.hidden &&
         window.location.pathname === '/messages' &&
-        Boolean(linkConvMatch?.[1]) &&
-        currentConv === linkConvMatch?.[1];
+        Boolean(targetConvId) &&
+        currentConv === targetConvId;
 
       if (inSameVisibleChat) return;
+
+      const isMessageNotif = item.type === 'message' || Boolean(item.link?.startsWith('/messages'));
+      const replyUrl = isMessageNotif ? getReplyLink(item.link) : item.link;
 
       if (typeof document !== 'undefined' && !document.hidden) {
         showToast(`${alertTitle} — ${alertBody}`, {
           variant: 'info',
-          durationMs: 3600,
-          actions: item.link
-            ? [{ label: item.link.startsWith('/messages') ? t('nav.messages') : 'View', to: item.link, primary: true }]
-            : undefined,
+          durationMs: isMessageNotif ? 4800 : 3600,
+          actions: isMessageNotif
+            ? [
+                {
+                  label: t('market.reply'),
+                  to: replyUrl || '/messages',
+                  primary: true,
+                  onClick: () => void handleQuickMarkRead(item),
+                },
+                {
+                  label: t('market.markAsRead'),
+                  onClick: () => void handleQuickMarkRead(item),
+                },
+              ]
+            : item.link
+              ? [{ label: 'View', to: item.link, primary: true }]
+              : undefined,
         });
       }
 
       if (
         (typeof document !== 'undefined' && document.hidden) ||
         window.location.pathname !== '/messages' ||
-        currentConv !== linkConvMatch?.[1]
+        currentConv !== targetConvId
       ) {
         void showDeviceNotification({
           title: alertTitle,
           body: alertBody,
           url: item.link || '/',
           tag: item.link || item.id,
+          notificationId: item.id,
+          convId: targetConvId ?? undefined,
+          actions: isMessageNotif
+            ? [
+                { action: 'reply', title: t('market.reply') },
+                { action: 'mark_read', title: t('market.markAsRead') },
+              ]
+            : undefined,
         });
       }
     },
-    [formatAlertTitle, showToast, t]
+    [formatAlertTitle, handleQuickMarkRead, showToast, t]
   );
 
   useEffect(() => {
@@ -285,10 +331,33 @@ export function NotificationsBell() {
     }
 
     const onLocalSync = () => void load();
+    const onSwMessage = (event: MessageEvent) => {
+      const payload = event.data as {
+        type?: string;
+        notificationId?: string | null;
+        convId?: string | null;
+      } | null;
+      if (payload?.type !== 'UNI_MARK_NOTIFICATION_READ') return;
+      if (payload.notificationId) {
+        setItems((prev) =>
+          prev.map((n) => (n.id === payload.notificationId ? { ...n, is_read: true } : n))
+        );
+        void markNotificationRead(payload.notificationId);
+      }
+      if (payload.convId) {
+        void markConversationMessagesRead(payload.convId, user.id);
+      }
+    };
     window.addEventListener('uni-notifications-updated', onLocalSync);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', onSwMessage);
+    }
     const timer = window.setInterval(() => void load(), 10000);
     return () => {
       window.removeEventListener('uni-notifications-updated', onLocalSync);
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('message', onSwMessage);
+      }
       window.clearInterval(timer);
       if (channel && supabase) void supabase.removeChannel(channel);
     };
@@ -394,37 +463,69 @@ export function NotificationsBell() {
             {items.length === 0 ? (
               <p className="p-5 text-center text-xs text-slate-500">No notifications yet.</p>
             ) : (
-              items.map((item) => (
-                <div
-                  key={item.id}
-                  className={cn(
-                    'flex items-start gap-2 px-3.5 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-navy-800',
-                    !item.is_read && 'bg-teal-50/60 dark:bg-teal-500/10'
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => void handleClick(item)}
-                    className="min-w-0 flex-1 text-left"
+              items.map((item) => {
+                const isMsg = item.type === 'message' || Boolean(item.link?.startsWith('/messages'));
+                return (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      'flex items-start gap-2 px-3.5 py-3 transition-colors hover:bg-slate-50 dark:hover:bg-navy-800',
+                      !item.is_read && 'bg-teal-50/60 dark:bg-teal-500/10'
+                    )}
                   >
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">
-                      <NotificationTitle title={item.title} />
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                      <NotificationBody body={item.body} />
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleDismiss(item.id)}
-                    aria-label="Remove notification"
-                    title="Remove"
-                    className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ))
+                    <div className="min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleClick(item)}
+                        className="w-full text-left"
+                      >
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          <NotificationTitle title={item.title} />
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                          <NotificationBody body={item.body} />
+                        </p>
+                      </button>
+
+                      {isMsg && (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleQuickMarkRead(item);
+                              setOpen(false);
+                              navigate(getReplyLink(item.link));
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white transition-colors hover:bg-teal-700"
+                          >
+                            <CornerUpLeft className="h-2.5 w-2.5" />
+                            <span>{t('market.reply')}</span>
+                          </button>
+                          {!item.is_read && (
+                            <button
+                              type="button"
+                              onClick={() => void handleQuickMarkRead(item)}
+                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-navy-700 dark:bg-navy-800 dark:text-slate-200 dark:hover:bg-navy-700"
+                            >
+                              <Check className="h-2.5 w-2.5" />
+                              <span>{t('market.markAsRead')}</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void handleDismiss(item.id)}
+                      aria-label="Remove notification"
+                      title="Remove"
+                      className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

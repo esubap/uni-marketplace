@@ -380,10 +380,13 @@ export function MessagesPage() {
     void fetchConversationById(initialConvId, user.id).then((conv) => {
       if (!cancelled && conv) setDraftConv(conv);
     });
+    if (searchParams.get('reply') === '1') {
+      window.setTimeout(() => draftInputRef.current?.focus(), 180);
+    }
     return () => {
       cancelled = true;
     };
-  }, [initialConvId, user?.id]);
+  }, [initialConvId, searchParams, user?.id]);
 
   useEffect(() => {
     if (!user?.id || !initialUserId || initialUserId === user.id) return;
