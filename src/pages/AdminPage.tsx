@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   Ban,
-  CheckCircle2,
   ClipboardList,
   Edit3,
   Eye,
@@ -26,6 +25,7 @@ import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   adminCreateAnnouncement,
   adminCreateCategory,
@@ -76,6 +76,7 @@ type Tab =
 export function AdminPage() {
   const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const isAdmin = profile?.role === 'admin';
   const isSuperAdmin = isSuperAdminEmail(profile?.email ?? user?.email);
 
@@ -99,8 +100,12 @@ export function AdminPage() {
   const [annBody, setAnnBody] = useState('');
 
   const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const setFeedback = (value: string | null) => {
+    if (value) showToast(value, { variant: 'success', durationMs: 3600 });
+  };
+  const setErrorMsg = (value: string | null) => {
+    if (value) showToast(value, { variant: 'error', durationMs: 4200 });
+  };
 
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [maintStep, setMaintStep] = useState<'idle' | 'confirm' | 'password'>('idle');
@@ -286,18 +291,6 @@ export function AdminPage() {
           <span>{t('admin.postItem')}</span>
         </Link>
       </div>
-
-      {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4" />
-          <span>{feedback}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
-          {errorMsg}
-        </div>
-      )}
 
       {/* Navigation Tabs (single scrollable strip on mobile, wrapped on desktop) */}
       <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible">

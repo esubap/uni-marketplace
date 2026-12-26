@@ -1,10 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  AlertCircle,
   BookOpen,
   Calendar,
   Camera,
-  CheckCircle2,
   GraduationCap,
   Loader2,
   Mail,
@@ -18,6 +16,7 @@ import { AdminBadge } from '@/components/common/AdminBadge';
 import { AvatarCropModal } from '@/components/common/AvatarCropModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import { checkPhoneAvailable, checkUsernameAvailable, updateOwnProfile, uploadOwnAvatar } from '@/services/authService';
 import { cn } from '@/utils/cn';
 import { extractEthiopianSubscriberDigits, validateEthiopianPhone } from '@/utils/phone';
@@ -27,6 +26,7 @@ import { validateUsername } from '@/utils/username';
 export function ProfilePage() {
   const { t } = useTranslation();
   const { user, profile, refreshProfile } = useAuth();
+  const { showToast } = useToast();
 
   const [isEditing, setIsEditing] = useState(false);
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
@@ -43,8 +43,6 @@ export function ProfilePage() {
   const [busy, setBusy] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const resetFieldsFromProfile = () => {
     if (!profile) return;
@@ -100,20 +98,19 @@ export function ProfilePage() {
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    setMsg(null);
-    setErrMsg(null);
 
     const usernameCheck = validateUsername(username);
     if (!usernameCheck.valid) {
       setUsernameStatus('invalid');
-      setErrMsg(
+      showToast(
         usernameCheck.reason === 'spaces'
           ? t('auth.usernameInvalidSpaces')
           : usernameCheck.reason === 'startLetter'
             ? t('auth.usernameInvalidStart')
             : usernameCheck.reason === 'length'
               ? t('auth.usernameInvalidLength')
-              : t('auth.usernameInvalidChars')
+              : t('auth.usernameInvalidChars'),
+        { variant: 'error' }
       );
       return;
     }
@@ -125,7 +122,7 @@ export function ProfilePage() {
     if (phoneChanged || !currentPhoneDigits) {
       const phoneCheck = validateEthiopianPhone(`+251${phone}`);
       if (!phoneCheck.valid) {
-        setErrMsg(t('auth.phoneInvalid'));
+        showToast(t('auth.phoneInvalid'), { variant: 'error' });
         return;
       }
       normalizedPhoneToSave = phoneCheck.normalized;
@@ -144,12 +141,12 @@ export function ProfilePage() {
       ]);
       if (!isFree) {
         setUsernameStatus('taken');
-        setErrMsg(t('auth.usernameTaken'));
+        showToast(t('auth.usernameTaken'), { variant: 'error' });
         setBusy(false);
         return;
       }
       if (!phoneFree) {
-        setErrMsg(t('auth.phoneTaken'));
+        showToast(t('auth.phoneTaken'), { variant: 'error' });
         setBusy(false);
         return;
       }
@@ -164,9 +161,11 @@ export function ProfilePage() {
       });
       await refreshProfile();
       setIsEditing(false);
-      setMsg(t('common.saved'));
+      showToast(t('common.saved'), { variant: 'success' });
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+      });
     } finally {
       setBusy(false);
     }
@@ -176,23 +175,21 @@ export function ProfilePage() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || !user) return;
-    setMsg(null);
-    setErrMsg(null);
     setPendingAvatarFile(file);
   };
 
   const handleConfirmCroppedAvatar = async (croppedFile: File) => {
     if (!user) return;
-    setMsg(null);
-    setErrMsg(null);
     setUploadingAvatar(true);
     try {
       await uploadOwnAvatar(user.id, croppedFile);
       await refreshProfile();
       setPendingAvatarFile(null);
-      setMsg(t('profile.photoUpdated'));
+      showToast(t('profile.photoUpdated'), { variant: 'success' });
     } catch (err) {
-      setErrMsg(err instanceof Error ? err.message : 'Could not upload profile photo.');
+      showToast(err instanceof Error ? err.message : 'Could not upload profile photo.', {
+        variant: 'error',
+      });
     } finally {
       setUploadingAvatar(false);
     }
@@ -200,26 +197,12 @@ export function ProfilePage() {
 
   const handleCancelEdit = () => {
     resetFieldsFromProfile();
-    setErrMsg(null);
     setIsEditing(false);
   };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
       <PageBackHeader title={t('nav.profile')} backTo="/" />
-
-      {msg && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{msg}</span>
-        </div>
-      )}
-      {errMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{errMsg}</span>
-        </div>
-      )}
 
       <div className="uni-card space-y-6 p-6">
         {/* Social-Media Style Profile Header */}
@@ -285,8 +268,6 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => {
-                  setMsg(null);
-                  setErrMsg(null);
                   resetFieldsFromProfile();
                   setIsEditing(true);
                 }}

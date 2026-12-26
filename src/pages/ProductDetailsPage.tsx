@@ -1,8 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  AlertCircle,
   AtSign,
-  CheckCircle2,
   Eye,
   Flag,
   Heart,
@@ -18,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   createPurchaseRequest,
   fetchFavoriteProductIds,
@@ -35,6 +34,7 @@ export function ProductDetailsPage() {
   const { id = '' } = useParams();
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState<ProductItem | null>(null);
@@ -46,8 +46,6 @@ export function ProductDetailsPage() {
   const [loading, setLoading] = useState(true);
 
   const [busyRequest, setBusyRequest] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState('');
   const [showReport, setShowReport] = useState(false);
 
@@ -96,9 +94,31 @@ export function ProductDetailsPage() {
 
   const isOwner = Boolean(user && user.id === product.user_id);
 
+  const promptGuestAuth = (reason: 'contact' | 'request' | 'favorite') => {
+    const msg =
+      reason === 'request'
+        ? t('auth.signInRequiredRequest')
+        : reason === 'contact'
+          ? t('auth.signInRequiredContact')
+          : t('auth.signInRequiredFavorite');
+    const nextUrl = encodeURIComponent(`/products/${product.id}`);
+    showToast(msg, {
+      variant: 'warning',
+      durationMs: 4500,
+      actions: [
+        { label: t('nav.login'), to: `/auth?mode=login&reason=${reason}&next=${nextUrl}` },
+        {
+          label: t('nav.register'),
+          to: `/auth?mode=register&reason=${reason}&next=${nextUrl}`,
+          primary: true,
+        },
+      ],
+    });
+  };
+
   const handleChat = async () => {
     if (!user) {
-      navigate(`/auth?mode=login&reason=contact&next=${encodeURIComponent(`/products/${product.id}`)}`);
+      promptGuestAuth('contact');
       return;
     }
     const convId = await getOrCreateConversation(product.id, product.user_id);
@@ -108,12 +128,10 @@ export function ProductDetailsPage() {
   const handleSendOffer = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) {
-      navigate(`/auth?mode=login&reason=request&next=${encodeURIComponent(`/products/${product.id}`)}`);
+      promptGuestAuth('request');
       return;
     }
     setBusyRequest(true);
-    setFeedback(null);
-    setErrorMsg(null);
     try {
       await createPurchaseRequest({
         productId: product.id,
@@ -130,9 +148,12 @@ export function ProductDetailsPage() {
       const convId = await getOrCreateConversation(product.id, product.user_id);
       await sendMessage(convId, user.id, baseMsg);
 
-      setFeedback(t('market.requestSentSuccess'));
+      showToast(t('market.requestSentSuccess'), { variant: 'success', durationMs: 3800 });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+        durationMs: 4000,
+      });
     } finally {
       setBusyRequest(false);
     }
@@ -149,25 +170,12 @@ export function ProductDetailsPage() {
     });
     setReportReason('');
     setShowReport(false);
-    setFeedback('Report submitted for admin review.');
+    showToast('Report submitted for admin review.', { variant: 'success', durationMs: 3500 });
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <PageBackHeader title={translatedTitle || product.title} backTo="/products" />
-
-      {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
-      {errorMsg && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Photos */}
@@ -308,10 +316,16 @@ export function ProductDetailsPage() {
                   type="button"
                   onClick={() => {
                     if (!user) {
-                      navigate(`/auth?mode=login&reason=favorite&next=${encodeURIComponent(`/products/${product.id}`)}`);
+                      promptGuestAuth('favorite');
                       return;
                     }
-                    void toggleFavorite(user.id, product.id, isFav).then(setIsFav);
+                    void toggleFavorite(user.id, product.id, isFav).then((next) => {
+                      setIsFav(next);
+                      showToast(next ? t('market.addedFavorite') : t('market.removedFavorite'), {
+                        variant: next ? 'success' : 'info',
+                        durationMs: 2500,
+                      });
+                    });
                   }}
                   className="uni-btn-secondary text-xs"
                 >

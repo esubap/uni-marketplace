@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import {
-  CheckCircle2,
   ChevronRight,
   ClipboardList,
   Globe,
@@ -24,6 +23,7 @@ import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useToast } from '@/contexts/ToastContext';
 import i18n, { saveLanguagePreference } from '@/locales/i18n';
 import { updateOwnProfile, verifyCurrentPasswordAndUpdate } from '@/services/authService';
 import type { LanguageCode } from '@/types';
@@ -33,6 +33,7 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const { user, profile, refreshProfile, signOut } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [currentPass, setCurrentPass] = useState('');
@@ -41,8 +42,6 @@ export function SettingsPage() {
   const [currentPassError, setCurrentPassError] = useState(false);
   const [newPassError, setNewPassError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -70,32 +69,30 @@ export function SettingsPage() {
 
   const handlePasswordChange = async (e: FormEvent) => {
     e.preventDefault();
-    setErr(null);
-    setMsg(null);
     setCurrentPassError(false);
     setNewPassError(false);
 
     if (!user?.email) {
-      setErr('Please sign in first.');
+      showToast('Please sign in first.', { variant: 'warning' });
       return;
     }
     if (!currentPass) {
       setCurrentPassError(true);
-      setErr('Please enter your current password.');
+      showToast('Please enter your current password.', { variant: 'error' });
       return;
     }
     if (newPass.length < 6) {
       setNewPassError(true);
       setNewPass('');
       setConfirmPass('');
-      setErr(t('auth.passwordMinLength'));
+      showToast(t('auth.passwordMinLength'), { variant: 'error' });
       return;
     }
     if (newPass !== confirmPass) {
       setNewPassError(true);
       setNewPass('');
       setConfirmPass('');
-      setErr(t('auth.passwordMismatch'));
+      showToast(t('auth.passwordMismatch'), { variant: 'error' });
       return;
     }
 
@@ -105,14 +102,14 @@ export function SettingsPage() {
       setCurrentPass('');
       setNewPass('');
       setConfirmPass('');
-      setMsg('Password updated successfully!');
+      showToast('Password updated successfully!', { variant: 'success' });
     } catch (e2) {
       const m = e2 instanceof Error ? e2.message : t('common.errorGeneric');
       if (m.toLowerCase().includes('current password')) {
         setCurrentPassError(true);
         setCurrentPass('');
       }
-      setErr(m);
+      showToast(m, { variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -259,16 +256,6 @@ export function SettingsPage() {
             <KeyRound className="h-4 w-4 text-teal-600" />
             <span>{t('settings.securityTitle')}</span>
           </h2>
-          {err && (
-            <p className="rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
-              {err}
-            </p>
-          )}
-          {msg && (
-            <p className="flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200">
-              <CheckCircle2 className="h-4 w-4" /> {msg}
-            </p>
-          )}
           <div className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-bold">

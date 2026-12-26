@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
-  AlertCircle,
   ArrowDown,
   ArrowLeft,
   AtSign,
@@ -50,6 +49,7 @@ import {
   TranslatedText,
 } from '@/components/common/TranslatedText';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   blockUser,
   deleteMessagesBatch,
@@ -164,6 +164,7 @@ function renderHighlightedText(text: string, query: string) {
 export function MessagesPage() {
   const { t, i18n } = useTranslation();
   const { user, profile } = useAuth();
+  const { showToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialConvId = searchParams.get('conv');
   const initialUserId = searchParams.get('user');
@@ -178,8 +179,18 @@ export function MessagesPage() {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [errMsg, setErrMsg] = useState<string | null>(null);
-  const [modeToast, setModeToast] = useState<string | null>(null);
+  const setErrMsg = useCallback(
+    (value: string | null) => {
+      if (value) showToast(value, { variant: 'error', durationMs: 4000 });
+    },
+    [showToast]
+  );
+  const setModeToast = useCallback(
+    (value: string | null) => {
+      if (value) showToast(value, { variant: 'info', durationMs: 2600 });
+    },
+    [showToast]
+  );
 
   const [attachOpen, setAttachOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -344,12 +355,6 @@ export function MessagesPage() {
       document.removeEventListener('touchstart', onOutside);
     };
   }, [attachOpen, emojiOpen, chatMenuOpen]);
-
-  useEffect(() => {
-    if (!modeToast) return;
-    const tId = window.setTimeout(() => setModeToast(null), 1800);
-    return () => window.clearTimeout(tId);
-  }, [modeToast]);
 
   const loadConversations = useCallback(async () => {
     if (!user) return;
@@ -1289,18 +1294,6 @@ export function MessagesPage() {
         <PageBackHeader title={t('nav.messages')} backTo="/" />
       </div>
 
-      {errMsg && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
-          <span className="flex min-w-0 items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span className="break-words">{errMsg}</span>
-          </span>
-          <button type="button" onClick={() => setErrMsg(null)} aria-label="Dismiss error" className="shrink-0">
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
@@ -2126,13 +2119,6 @@ export function MessagesPage() {
                   playsInline
                   className="h-36 w-36 rounded-2xl border-2 border-rose-500 object-cover"
                 />
-              </div>
-            )}
-
-            {/* Mode Switch Toast */}
-            {modeToast && (
-              <div className="border-t border-slate-200 bg-teal-50 px-3 py-1.5 text-center text-[11px] font-bold text-teal-700 dark:border-navy-700 dark:bg-teal-500/15 dark:text-teal-300">
-                {modeToast}
               </div>
             )}
 

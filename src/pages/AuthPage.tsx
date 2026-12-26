@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
   AtSign,
@@ -20,6 +20,7 @@ import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   checkPhoneAvailable,
   checkUsernameAvailable,
@@ -50,6 +51,7 @@ export function AuthPage() {
     refreshProfile,
   } = useAuth();
   const { theme } = useTheme();
+  const { showToast } = useToast();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -92,8 +94,42 @@ export function AuthPage() {
 
   // Shared state
   const [busy, setBusy] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [errorMsg, _setErrorMsg] = useState<string | null>(null);
+  const [successMsg, _setSuccessMsg] = useState<string | null>(null);
+
+  const setErrorMsg = useCallback(
+    (value: string | null) => {
+      _setErrorMsg(value);
+      if (value) showToast(value, { variant: 'error', durationMs: 4200 });
+    },
+    [showToast]
+  );
+
+  const setSuccessMsg = useCallback(
+    (value: string | null) => {
+      _setSuccessMsg(value);
+      if (value) showToast(value, { variant: 'success', durationMs: 3600 });
+    },
+    [showToast]
+  );
+
+  useEffect(() => {
+    if (!errorMsg) return;
+    const tId = window.setTimeout(() => _setErrorMsg(null), 4200);
+    return () => window.clearTimeout(tId);
+  }, [errorMsg]);
+
+  useEffect(() => {
+    if (!successMsg) return;
+    const tId = window.setTimeout(() => _setSuccessMsg(null), 3600);
+    return () => window.clearTimeout(tId);
+  }, [successMsg]);
+
+  useEffect(() => {
+    if (reasonNotice) {
+      showToast(reasonNotice, { variant: 'warning', durationMs: 4500 });
+    }
+  }, [reasonNotice, showToast]);
   const [passwordError, setPasswordError] = useState(false);
   const [otpError, setOtpError] = useState(false);
   const [otpResentInline, setOtpResentInline] = useState(false);

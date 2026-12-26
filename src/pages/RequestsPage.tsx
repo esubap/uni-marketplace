@@ -6,6 +6,7 @@ import { AdminBadge } from '@/components/common/AdminBadge';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { TranslatedText } from '@/components/common/TranslatedText';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   fetchPurchaseRequestsForUser,
   updatePurchaseRequestStatus,
@@ -15,11 +16,11 @@ import type { PurchaseRequestItem } from '@/types';
 export function RequestsPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [incoming, setIncoming] = useState<PurchaseRequestItem[]>([]);
   const [outgoing, setOutgoing] = useState<PurchaseRequestItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -35,12 +36,26 @@ export function RequestsPage() {
     status: 'accepted' | 'declined' | 'completed' | 'cancelled'
   ) => {
     setBusyId(requestId);
-    setErrorMsg(null);
     try {
       await updatePurchaseRequestStatus(requestId, status);
       await load();
+      const statusToast =
+        status === 'accepted'
+          ? 'Purchase request accepted! Buyer notified.'
+          : status === 'declined'
+            ? 'Purchase request declined. Buyer notified.'
+            : status === 'completed'
+              ? 'Purchase marked as completed!'
+              : 'Purchase request cancelled.';
+      showToast(statusToast, {
+        variant: status === 'declined' || status === 'cancelled' ? 'info' : 'success',
+        durationMs: 3400,
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+        durationMs: 4000,
+      });
     } finally {
       setBusyId(null);
     }
@@ -118,11 +133,6 @@ export function RequestsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
       <PageBackHeader title={t('nav.requests')} backTo="/" />
-      {errorMsg && (
-        <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-xs font-semibold text-rose-600 dark:text-rose-300">
-          {errorMsg}
-        </div>
-      )}
       {loading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />

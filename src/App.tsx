@@ -5,6 +5,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { ProtectedRoute } from '@/components/common/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
+import { ToastProvider } from '@/contexts/ToastContext';
 import { MainLayout } from '@/layouts/MainLayout';
 
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })));
@@ -83,6 +84,7 @@ export default function App() {
       <ThemeProvider>
         <AuthProvider>
         <BrowserRouter>
+          <ToastProvider>
           <ScrollToTop />
           <AccountGuard />
           <MainLayout>
@@ -174,6 +176,7 @@ export default function App() {
               </Suspense>
               </ErrorBoundary>
             </MainLayout>
+          </ToastProvider>
           </BrowserRouter>
         </AuthProvider>
       </ThemeProvider>

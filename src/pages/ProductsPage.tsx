@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { ProductCard } from '@/components/common/ProductCard';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   fetchCategories,
   fetchFavoriteProductIds,
@@ -18,7 +19,7 @@ import { translateCondition } from '@/utils/translateText';
 export function ProductsPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const { showToast } = useToast();
   const [searchParams] = useSearchParams();
 
   const [search, setSearch] = useState(searchParams.get('q') ?? '');
@@ -65,12 +66,28 @@ export function ProductsPage() {
 
   const handleToggleFav = async (productId: string) => {
     if (!user) {
-      navigate(`/auth?mode=login&reason=favorite&next=${encodeURIComponent('/products')}`);
+      const nextUrl = encodeURIComponent('/products');
+      showToast(t('auth.signInRequiredFavorite'), {
+        variant: 'warning',
+        durationMs: 4500,
+        actions: [
+          { label: t('nav.login'), to: `/auth?mode=login&reason=favorite&next=${nextUrl}` },
+          {
+            label: t('nav.register'),
+            to: `/auth?mode=register&reason=favorite&next=${nextUrl}`,
+            primary: true,
+          },
+        ],
+      });
       return;
     }
     const saved = favIds.includes(productId);
     setFavIds((prev) => (saved ? prev.filter((id) => id !== productId) : [...prev, productId]));
     await toggleFavorite(user.id, productId, saved);
+    showToast(saved ? t('market.removedFavorite') : t('market.addedFavorite'), {
+      variant: saved ? 'info' : 'success',
+      durationMs: 2500,
+    });
   };
 
   return (

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ConfirmModal } from '@/components/common/ConfirmModal';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { useAuth } from '@/contexts/AuthContext';
+import { useToast } from '@/contexts/ToastContext';
 import {
   createProduct,
   deleteProduct,
@@ -24,6 +25,7 @@ export function SellProductPage() {
   const isEditing = Boolean(id);
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
@@ -41,7 +43,6 @@ export function SellProductPage() {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchCategories().then((cats) => {
@@ -69,7 +70,6 @@ export function SellProductPage() {
     e.preventDefault();
     if (!user) return;
     setBusy(true);
-    setErrorMsg(null);
     try {
       const uploaded = files.length > 0 ? await uploadProductImages(user.id, files) : [];
       const finalImages = [...existingUrls, ...uploaded].slice(0, 4);
@@ -84,6 +84,7 @@ export function SellProductPage() {
           location,
           image_urls: finalImages,
         });
+        showToast(t('common.saved'), { variant: 'success', durationMs: 3000 });
         navigate(`/products/${id}`);
       } else {
         const created = await createProduct({
@@ -96,10 +97,14 @@ export function SellProductPage() {
           location,
           imageUrls: finalImages,
         });
+        showToast('Item published!', { variant: 'success', durationMs: 3200 });
         navigate(`/products/${created.id}`);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+        durationMs: 4000,
+      });
     } finally {
       setBusy(false);
     }
@@ -108,14 +113,17 @@ export function SellProductPage() {
   const handleConfirmDelete = async () => {
     if (!id || !user) return;
     setDeleting(true);
-    setErrorMsg(null);
     try {
       await deleteProduct(id);
       setConfirmDeleteOpen(false);
+      showToast('Item deleted.', { variant: 'info', durationMs: 3000 });
       navigate('/products', { replace: true });
     } catch (err) {
       setConfirmDeleteOpen(false);
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+        durationMs: 4000,
+      });
     } finally {
       setDeleting(false);
     }
@@ -124,15 +132,21 @@ export function SellProductPage() {
   const handleConfirmStatusToggle = async () => {
     if (!id || !user) return;
     setUpdatingStatus(true);
-    setErrorMsg(null);
     try {
       const nextStatus: ProductStatus = itemStatus === 'sold' ? 'active' : 'sold';
       await updateProduct(id, { status: nextStatus });
       setItemStatus(nextStatus);
       setConfirmStatusOpen(false);
+      showToast(nextStatus === 'sold' ? t('market.statusSold') : t('market.statusAvailable'), {
+        variant: 'success',
+        durationMs: 2800,
+      });
     } catch (err) {
       setConfirmStatusOpen(false);
-      setErrorMsg(err instanceof Error ? err.message : t('common.errorGeneric'));
+      showToast(err instanceof Error ? err.message : t('common.errorGeneric'), {
+        variant: 'error',
+        durationMs: 4000,
+      });
     } finally {
       setUpdatingStatus(false);
     }
@@ -146,11 +160,6 @@ export function SellProductPage() {
       />
 
       <form onSubmit={handleSubmit} className="uni-card space-y-4 p-6">
-        {errorMsg && (
-          <div className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-200">
-            {errorMsg}
-          </div>
-        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">

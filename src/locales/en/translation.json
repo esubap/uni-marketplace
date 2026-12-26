@@ -160,6 +160,8 @@
     "directChatLabel": "Direct Chat",
     "saveFavorite": "Save Favorite",
     "savedFavorite": "Saved",
+    "addedFavorite": "Added to favorites!",
+    "removedFavorite": "Removed from favorites.",
     "viewDetails": "View Details",
     "reportListing": "Report Listing",
     "addTitle": "Sell an Item",
