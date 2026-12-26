@@ -122,7 +122,10 @@
     "termsRequired": "Please accept the campus safety & honor code rules.",
     "otpSent": "6-digit verification code sent! Check your inbox (and spam folder).",
     "resetSent": "6-digit password reset OTP sent to your email!",
-    "passwordResetSuccess": "Password updated! You can now sign in with your new password."
+    "passwordResetSuccess": "Password updated! You can now sign in with your new password.",
+    "signInRequiredRequest": "Please sign in or register first to send a purchase request.",
+    "signInRequiredContact": "Please sign in or register first to contact the seller.",
+    "signInRequiredFavorite": "Please sign in or register first to save favorite items."
   },
   "market": {
     "allCategories": "All Categories",

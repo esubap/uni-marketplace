@@ -122,7 +122,10 @@
     "termsRequired": "Maaloo seera nageenyaa fudhadhu.",
     "otpSent": "Koodiin dijiitii 6 ergameera! Iimeelii kee ilaali.",
     "resetSent": "Koodiin haaromsaa gara iimeelii keetii ergameera!",
-    "passwordResetSuccess": "Jechi darbii haaromfameera! Amma seenuu dandeessa."
+    "passwordResetSuccess": "Jechi darbii haaromfameera! Amma seenuu dandeessa.",
+    "signInRequiredRequest": "Gaaffii bittaa erguuf maaloo jalqaba seeni ykn galmaa'i.",
+    "signInRequiredContact": "Gurguraa qunnamuuf maaloo jalqaba seeni ykn galmaa'i.",
+    "signInRequiredFavorite": "Meeshaalee filatamoo olkaa'uuf maaloo jalqaba seeni ykn galmaa'i."
   },
   "market": {
     "allCategories": "Gosa Hunda",

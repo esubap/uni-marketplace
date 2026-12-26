@@ -52,11 +52,6 @@ export function ProductDetailsPage() {
   const [showReport, setShowReport] = useState(false);
 
   useEffect(() => {
-    if (!user) {
-      setProduct(null);
-      setLoading(false);
-      return;
-    }
     let active = true;
     setLoading(true);
     void fetchProductById(id)
@@ -73,28 +68,15 @@ export function ProductDetailsPage() {
     return () => {
       active = false;
     };
-  }, [id, user]);
+  }, [id]);
 
   useEffect(() => {
-    if (!user || !id) return;
+    if (!user || !id) {
+      setIsFav(false);
+      return;
+    }
     void fetchFavoriteProductIds(user.id).then((ids) => setIsFav(ids.includes(id)));
   }, [id, user]);
-
-  if (!user) {
-    return (
-      <div className="mx-auto max-w-xl space-y-4 px-4 py-12 text-center">
-        <PageBackHeader title={t('nav.browse')} backTo="/" />
-        <div className="uni-card space-y-4 p-8">
-          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            {t('market.signInToViewDetails')}
-          </p>
-          <Link to="/auth?mode=login" className="uni-btn-primary text-xs">
-            {t('nav.login')}
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   if (loading) {
     return (
@@ -112,11 +94,11 @@ export function ProductDetailsPage() {
     );
   }
 
-  const isOwner = user?.id === product.user_id;
+  const isOwner = Boolean(user && user.id === product.user_id);
 
   const handleChat = async () => {
     if (!user) {
-      navigate('/auth?mode=login');
+      navigate(`/auth?mode=login&reason=contact&next=${encodeURIComponent(`/products/${product.id}`)}`);
       return;
     }
     const convId = await getOrCreateConversation(product.id, product.user_id);
@@ -126,7 +108,7 @@ export function ProductDetailsPage() {
   const handleSendOffer = async (e: FormEvent) => {
     e.preventDefault();
     if (!user) {
-      navigate('/auth?mode=login');
+      navigate(`/auth?mode=login&reason=request&next=${encodeURIComponent(`/products/${product.id}`)}`);
       return;
     }
     setBusyRequest(true);
@@ -326,7 +308,7 @@ export function ProductDetailsPage() {
                   type="button"
                   onClick={() => {
                     if (!user) {
-                      navigate('/auth?mode=login');
+                      navigate(`/auth?mode=login&reason=favorite&next=${encodeURIComponent(`/products/${product.id}`)}`);
                       return;
                     }
                     void toggleFavorite(user.id, product.id, isFav).then(setIsFav);

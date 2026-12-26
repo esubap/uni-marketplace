@@ -122,7 +122,10 @@
     "termsRequired": "እባክዎ የደህንነት ደንቦቹን ይቀበሉ።",
     "otpSent": "ባለ 6-አሃዝ ኮድ ተልኳል! ኢሜይልዎን (Spam ጨምሮ) ይመልከቱ።",
     "resetSent": "የይለፍ ቃል ማስጀመሪያ OTP ወደ ኢሜይልዎ ተልኳል!",
-    "passwordResetSuccess": "የይለፍ ቃል ተቀይሯል! አሁን በአዲሱ የይለፍ ቃል መግባት ይችላሉ።"
+    "passwordResetSuccess": "የይለፍ ቃል ተቀይሯል! አሁን በአዲሱ የይለፍ ቃል መግባት ይችላሉ።",
+    "signInRequiredRequest": "የግዢ ጥያቄ ለመላክ እባክዎ መጀመሪያ ይግቡ ወይም ይመዝገቡ።",
+    "signInRequiredContact": "ሻጩን ለማነጋገር እባክዎ መጀመሪያ ይግቡ ወይም ይመዝገቡ።",
+    "signInRequiredFavorite": "ተወዳጅ እቃዎችን ለማስቀመጥ እባክዎ መጀመሪያ ይግቡ ወይም ይመዝገቡ።"
   },
   "market": {
     "allCategories": "ሁሉም ምድቦች",

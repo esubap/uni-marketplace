@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageBackHeader } from '@/components/common/PageBackHeader';
 import { ProductCard } from '@/components/common/ProductCard';
@@ -36,12 +36,6 @@ export function ProductsPage() {
   }, []);
 
   useEffect(() => {
-    if (!user) {
-      setProducts([]);
-      setFavIds([]);
-      setLoading(false);
-      return;
-    }
     let active = true;
     setLoading(true);
     void fetchProducts({
@@ -59,7 +53,7 @@ export function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [categoryId, condition, search, sort, user]);
+  }, [categoryId, condition, search, sort]);
 
   useEffect(() => {
     if (!user) {
@@ -71,7 +65,7 @@ export function ProductsPage() {
 
   const handleToggleFav = async (productId: string) => {
     if (!user) {
-      navigate('/auth?mode=login');
+      navigate(`/auth?mode=login&reason=favorite&next=${encodeURIComponent('/products')}`);
       return;
     }
     const saved = favIds.includes(productId);
@@ -134,21 +128,7 @@ export function ProductsPage() {
         </div>
       </div>
 
-      {!user ? (
-        <div className="uni-card p-10 text-center space-y-3">
-          <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-            {t('market.signInToBrowse')}
-          </p>
-          <div className="flex justify-center gap-2.5">
-            <Link to="/auth?mode=login" className="uni-btn-secondary text-xs">
-              {t('nav.login')}
-            </Link>
-            <Link to="/auth?mode=register" className="uni-btn-primary text-xs">
-              {t('nav.register')}
-            </Link>
-          </div>
-        </div>
-      ) : loading ? (
+      {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-8 w-8 animate-spin text-teal-600" />
         </div>
